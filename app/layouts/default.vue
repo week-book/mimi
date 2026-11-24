@@ -1,16 +1,20 @@
 <script setup lang="ts">
 const route = useRoute()
-// страница выбирает фон через definePageMeta({ bg: 'calm' | 'night' })
-const variant = computed(() => (route.meta.bg as 'day' | 'calm' | 'night' | undefined) ?? 'day')
+// страница выбирает фон через definePageMeta({ bg: 'calm' | 'night' | 'session' })
+const variant = computed(
+  () => (route.meta.bg as 'day' | 'calm' | 'night' | 'session' | undefined) ?? 'day',
+)
+// и может спрятать нижнюю навигацию через definePageMeta({ hideNav: true }) (экран сессии)
+const hideNav = computed(() => route.meta.hideNav === true)
 </script>
 
 <template>
-  <div class="shell" :class="{ 'shell--night': variant === 'night' }">
+  <div class="shell" :class="{ 'shell--night': variant === 'night', 'shell--bare': hideNav }">
     <AppBackground :variant="variant" />
     <div class="shell__page">
       <slot />
     </div>
-    <BottomNav />
+    <BottomNav v-if="!hideNav" />
   </div>
 </template>
 
@@ -27,5 +31,7 @@ const variant = computed(() => (route.meta.bg as 'day' | 'calm' | 'night' | unde
   padding: calc(env(safe-area-inset-top) + 28px) var(--space-page)
     calc(env(safe-area-inset-bottom) + 118px);
 }
+/* без нижней навигации место под неё не нужно */
+.shell--bare .shell__page { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
 .shell--night { color: var(--c-night-text-soft); }
 </style>

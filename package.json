@@ -9,7 +9,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "cap:sync": "nuxt generate && cap sync android",
-    "android": "npm run cap:sync && cap open android"
+    "android": "npm run cap:sync && cap open android",
+    "android:push": "npm run cap:sync && rsync -a --delete --exclude build --exclude .gradle --exclude local.properties android/ /mnt/c/dev/mimi/android/"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",
