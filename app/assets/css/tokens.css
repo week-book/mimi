@@ -1,0 +1,118 @@
+/* ============================================================
+   Мими — дизайн-токены (взяты из макета «Мой няшный будильник»)
+   Шрифт Nunito подключается в nuxt.config.ts через @fontsource.
+   ============================================================ */
+
+:root {
+  /* Шрифт */
+  --font-main: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fw-medium: 500;
+  --fw-bold: 700;
+  --fw-black: 800;
+
+  /* Текст */
+  --c-ink: #5a2a44;        /* основной тёмный (реплики, названия) */
+  --c-primary: #8a3055;    /* время, заголовки */
+  --c-muted: #7d6a8a;      /* подписи, неактивные вкладки */
+  --c-accent: #c23b6e;     /* главные кнопки, акценты */
+
+  /* Розовые */
+  --c-pink: #e8749a;       /* носик, звёздочки */
+  --c-pink-soft: #ffb3c6;  /* щёчки, сердечки */
+  --c-pink-light: #ffc2d4; /* внутренность ушек */
+  --c-pink-pale: #ffd9e5;  /* активная вкладка, чипы */
+  --c-pink-blob: #ffc9da;  /* размытые пятна фона */
+
+  /* Сиреневые и тёплые */
+  --c-lilac: #e4d2ff;      /* размытое пятно */
+  --c-lilac-star: #c9a8f0; /* звёздочка */
+  --c-glow: #fff3c9;       /* тёплое «солнечное» свечение */
+
+  /* Поверхности */
+  --c-card: #ffffff;
+  --c-card-tint: #f6eaf2;  /* вторичные плашки на экране «Покой» */
+
+  /* Градиенты фона экранов */
+  --bg-day: linear-gradient(180deg, #ffe9f0 0%, #f3e8ff 100%);
+  --bg-calm: linear-gradient(180deg, #fff1e6 0%, #ffe0eb 100%);
+  --bg-night: linear-gradient(180deg, #3b2f66 0%, #1f1840 100%);
+
+  /* Ночная палитра (экран «Сон») */
+  --c-night-fur: #f6eeff;
+  --c-night-ear: #e3c8f5;
+  --c-night-text: #b9aee0;
+  --c-night-text-soft: #cfc2ee;
+  --c-night-pink: #ffd3e1;
+  --c-night-star: #ffe9a8;
+
+  /* Скругления */
+  --r-card: 26px;
+  --r-nav: 30px;
+  --r-nav-item: 22px;
+  --r-chip: 16px;
+
+  /* Тени */
+  --shadow-card: 0 6px 20px rgba(138, 48, 85, 0.08);
+  --shadow-nav: 0 8px 24px rgba(138, 48, 85, 0.12);
+  --shadow-button: 0 8px 20px rgba(194, 59, 110, 0.4);
+
+  /* Отступы */
+  --space-page: 28px;
+}
+
+/* ---------- Базовые стили ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font-main);
+  font-weight: var(--fw-medium);
+  color: var(--c-ink);
+  background: var(--bg-day);
+  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- Анимации из макета ---------- */
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.92); }
+  50% { transform: scale(1.06); }
+}
+@keyframes tw {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(10px, -14px); }
+}
+
+.anim-bob { animation: bob 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.anim-breathe { animation: breathe 7s ease-in-out infinite; }
+.anim-twinkle { animation: tw 3s ease-in-out infinite; }
+.anim-drift { animation: drift 9s ease-in-out infinite; }
+
+/* Уважаем системную настройку «уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-breathe, .anim-twinkle, .anim-drift {
+    animation: none;
+  }
+}
