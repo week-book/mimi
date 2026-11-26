@@ -1,8 +1,8 @@
 <script setup lang="ts">
 const route = useRoute()
-// страница выбирает фон через definePageMeta({ bg: 'calm' | 'night' | 'session' })
+// страница выбирает фон через definePageMeta({ bg: 'calm' | 'night' | 'session' | 'ring' })
 const variant = computed(
-  () => (route.meta.bg as 'day' | 'calm' | 'night' | 'session' | undefined) ?? 'day',
+  () => (route.meta.bg as 'day' | 'calm' | 'night' | 'session' | 'ring' | undefined) ?? 'day',
 )
 // и может спрятать нижнюю навигацию через definePageMeta({ hideNav: true }) (экран сессии)
 const hideNav = computed(() => route.meta.hideNav === true)

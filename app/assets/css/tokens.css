@@ -39,6 +39,7 @@
   --bg-day: linear-gradient(180deg, #ffe9f0 0%, #f3e8ff 100%);
   --bg-calm: linear-gradient(180deg, #fff1e6 0%, #ffe0eb 100%);
   --bg-night: linear-gradient(180deg, #3b2f66 0%, #1f1840 100%);
+  --bg-ring: linear-gradient(180deg, #ffe3c9 0%, #ffb9d0 52%, #e4c8ff 100%); /* экран звонка */
 
   /* Ночная палитра (экран «Сон») */
   --c-night-fur: #f6eeff;

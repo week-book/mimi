@@ -10,3 +10,23 @@ export type BreathCueStyle = 'off' | 'tone' | 'interval' | 'pulses'
 
 // 'custom' — «Своё»: значения вдоха/задержки/выдоха выбраны руками
 export type BreathPresetId = '4-4' | '6-6' | '4-7-8' | 'custom'
+
+// ---------- Будильники (Спринт 4) ----------
+
+// Мелодия будильника. Пока одна («Утренний колокольчик»), поле нужно, чтобы позже добавить другие
+export type AlarmMelodyId = 'bell'
+
+export type SnoozeMinutes = 5 | 10 | 15
+
+export interface Alarm {
+  id: number // целое ≥ 1: оно же идентификатор будильника в Android
+  hour: number // 0–23
+  minute: number // 0–59
+  label: string
+  // дни недели по ISO: 1 = Пн … 7 = Вс. Пустой массив = «один раз» (ближайшее наступление времени)
+  days: number[]
+  enabled: boolean
+  melody: AlarmMelodyId
+  gentleWake: boolean // громкость нарастает постепенно
+  snoozeMinutes: SnoozeMinutes
+}

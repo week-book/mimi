@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ variant: 'day' | 'calm' | 'night' | 'session' }>()
+defineProps<{ variant: 'day' | 'calm' | 'night' | 'session' | 'ring' }>()
 
 const CLOUD = 'M20 44a14 14 0 0 1 2-28 20 20 0 0 1 38-4 16 16 0 0 1 20 16 12 12 0 0 1-4 16z'
 const SPARKLE = 'M12 1c1 6 5 10 11 11-6 1-10 5-11 11-1-6-5-10-11-11 6-1 10-5 11-11z'
@@ -82,6 +82,7 @@ const nightStars = [
 }
 .bg--calm { background: var(--bg-calm); }
 .bg--night { background: var(--bg-night); }
+.bg--ring { background: var(--bg-ring); }
 .bg--session { background: var(--bg-day); }
 
 .stage { position: absolute; top: 0; bottom: 0; left: 50%; width: 390px; margin-left: -195px; }

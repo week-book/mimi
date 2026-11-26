@@ -1,0 +1,67 @@
+import { watch } from 'vue'
+import type { Router } from 'vue-router'
+
+let started = false
+
+/**
+ * Запускается один раз при старте приложения (plugins/alarm-runtime.client.ts).
+ *  - Android: забирает у нативного слоя «что звонит» и «какие одноразовые отзвонили», держит расписание в синхроне.
+ *  - Браузер: раз в секунду смотрит, не наступило ли время будильника (только пока вкладка открыта).
+ *  - Следит, чтобы при звонке открывался экран /ring, а после выключения приложение возвращалось на «Часы».
+ */
+export function startAlarmRuntime(router: Router) {
+  if (started) return
+  started = true
+
+  const { finishOneShots } = useAlarms()
+  const ringer = useRinger()
+  const onRing = () => router.currentRoute.value.path === '/ring'
+
+  watch(
+    ringer.ringing,
+    (now, before) => {
+      if (now && !onRing()) void router.replace('/ring')
+      else if (!now && before && onRing()) void router.replace('/')
+    },
+    { flush: 'post' },
+  )
+
+  if (hasNativeAlarms()) {
+    const refresh = async () => {
+      try {
+        const [fired, ring] = await Promise.all([MimiAlarm.consumeFired(), MimiAlarm.getRinging()])
+        finishOneShots(fired.ids)
+        ringer.applyNative(ring)
+      } catch (e) {
+        console.error('[mimi] не удалось спросить Android про будильники', e)
+      }
+    }
+
+    // заодно забираем «одноразовые отзвонили», чтобы при следующем сохранении списка они не включились заново
+    void MimiAlarm.addListener('ringingChanged', (info) => {
+      ringer.applyNative(info)
+      void refresh()
+    })
+    // после сворачивания и возвращения: пока приложение было свёрнуто, мог пройти звонок
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void refresh()
+    })
+    // сначала узнаём, что произошло без нас, и только потом перезаписываем расписание
+    void refresh().then(() => syncNativeAlarms(rawAlarms()))
+    return
+  }
+
+  // Браузер и PWA: звонить умеет только открытая страница
+  const minuteKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}-${d.getMinutes()}`
+  let lastKey = minuteKey(new Date())
+  setInterval(() => {
+    const d = new Date()
+    const key = minuteKey(d)
+    if (key === lastKey) return
+    lastKey = key
+    const due = rawAlarms().find(
+      (a) => a.enabled && a.hour === d.getHours() && a.minute === d.getMinutes() && (a.days.length === 0 || a.days.includes(isoWeekday(d))),
+    )
+    if (due) ringer.triggerWeb(due)
+  }, 1000)
+}

@@ -1,0 +1,302 @@
+package app.mimi.clock;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Iterator;
+import java.util.List;
+
+/**
+ * Копия списка будильников на стороне Android и всё, что связано с расписанием.
+ * Приложение (JS) главное: оно присылает весь список через MimiAlarmPlugin.sync().
+ * Копия нужна, чтобы будильники работали, когда приложение закрыто: после звонка
+ * надо поставить следующий, а после перезагрузки телефона заново расставить все.
+ */
+final class AlarmStore {
+    static final String ACTION_FIRE = "app.mimi.clock.ALARM_FIRE";
+    static final String EXTRA_ID = "id";
+    static final String EXTRA_SNOOZE = "snooze";
+
+    private static final String TAG = "MimiAlarm";
+    private static final String PREFS = "mimi_alarms";
+    private static final String K_ALARMS = "alarms"; // JSON-массив будильников
+    private static final String K_SNOOZE = "snooze"; // JSON-объект {"id": момент_в_мс} отложенных звонков
+    private static final String K_FIRED = "fired"; // JSON-массив id одноразовых, о которых приложение ещё не знает
+
+    private AlarmStore() {}
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /* ---------- чтение и запись ---------- */
+
+    static synchronized List<Alarm> load(Context c) {
+        List<Alarm> list = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(K_ALARMS, "[]"));
+            for (int i = 0; i < arr.length(); i++) list.add(Alarm.fromJson(arr.getJSONObject(i)));
+        } catch (JSONException e) {
+            Log.e(TAG, "список будильников повреждён", e);
+        }
+        return list;
+    }
+
+    private static void save(Context c, List<Alarm> list) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (Alarm a : list) arr.put(a.toJson());
+        } catch (JSONException e) {
+            Log.e(TAG, "не удалось сохранить будильники", e);
+            return;
+        }
+        prefs(c).edit().putString(K_ALARMS, arr.toString()).apply();
+    }
+
+    private static Alarm findIn(List<Alarm> list, int id) {
+        for (Alarm a : list) if (a.id == id) return a;
+        return null;
+    }
+
+    static synchronized Alarm find(Context c, int id) {
+        if (id == Alarm.TEST_ID) return Alarm.test();
+        return findIn(load(c), id);
+    }
+
+    private static JSONObject loadSnooze(Context c) {
+        try {
+            return new JSONObject(prefs(c).getString(K_SNOOZE, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    private static void saveSnooze(Context c, JSONObject o) {
+        prefs(c).edit().putString(K_SNOOZE, o.toString()).apply();
+    }
+
+    private static void addFired(Context c, int id) {
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(K_FIRED, "[]"));
+            arr.put(id);
+            prefs(c).edit().putString(K_FIRED, arr.toString()).apply();
+        } catch (JSONException ignored) {
+        }
+    }
+
+    /** id одноразовых будильников, которые отзвонили без ведома приложения. После вызова список пустеет. */
+    static synchronized JSONArray consumeFired(Context c) {
+        JSONArray arr;
+        try {
+            arr = new JSONArray(prefs(c).getString(K_FIRED, "[]"));
+        } catch (JSONException e) {
+            arr = new JSONArray();
+        }
+        prefs(c).edit().putString(K_FIRED, "[]").apply();
+        return arr;
+    }
+
+    /* ---------- синхронизация с приложением ---------- */
+
+    /** Принимает весь список из приложения и заново расставляет системные будильники. Возвращает их число. */
+    static synchronized int sync(Context c, String json) throws JSONException {
+        long now = System.currentTimeMillis();
+        List<Alarm> old = load(c);
+        JSONArray arr = new JSONArray(json);
+        List<Alarm> next = new ArrayList<>();
+
+        for (int i = 0; i < arr.length(); i++) {
+            Alarm a = Alarm.fromJson(arr.getJSONObject(i));
+            Alarm prev = findIn(old, a.id);
+            boolean sameOneShot = prev != null && prev.isOneShot() && a.isOneShot()
+                    && prev.hour == a.hour && prev.minute == a.minute;
+
+            if (sameOneShot && prev.fired && a.enabled) {
+                // приложение ещё не знает, что он прозвенел: не включаем его заново
+                a.enabled = false;
+                a.fired = true;
+            } else if (a.enabled && a.isOneShot()) {
+                // не двигаем момент, если одноразовый не менялся
+                a.oneShotAt = sameOneShot && prev.enabled && prev.oneShotAt > now ? prev.oneShotAt : nextTrigger(a, now);
+            }
+            // пользователь выключил будильник, пока он «отложен»: откладывание тоже отменяется.
+            // (Одноразовый после звонка выключается сам, prev.enabled у него уже false: его откладывание остаётся.)
+            if (prev != null && prev.enabled && !a.enabled) {
+                cancelClock(c, a.id * 2 + 1);
+                removeSnooze(c, a.id);
+            }
+            next.add(a);
+        }
+
+        for (Alarm o : old) {
+            if (findIn(next, o.id) == null) {
+                cancelClock(c, o.id * 2);
+                cancelClock(c, o.id * 2 + 1);
+                removeSnooze(c, o.id);
+            }
+        }
+        save(c, next);
+        scheduleAll(c);
+        return next.size();
+    }
+
+    /* ---------- расписание ---------- */
+
+    /** Ближайшее срабатывание строго после from; -1, если не найдено. Тот же алгоритм: app/utils/alarms.ts */
+    static long nextTrigger(Alarm a, long from) {
+        Calendar base = Calendar.getInstance();
+        base.setTimeInMillis(from);
+        for (int i = 0; i < 8; i++) {
+            Calendar t = (Calendar) base.clone();
+            t.add(Calendar.DAY_OF_YEAR, i);
+            t.set(Calendar.HOUR_OF_DAY, a.hour);
+            t.set(Calendar.MINUTE, a.minute);
+            t.set(Calendar.SECOND, 0);
+            t.set(Calendar.MILLISECOND, 0);
+            if (t.getTimeInMillis() <= from) continue;
+            int iso = (t.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1; // Вс(1) → 7, Пн(2) → 1
+            if (a.ringsOn(iso)) return t.getTimeInMillis();
+        }
+        return -1;
+    }
+
+    /** Расставляет все включённые будильники и отложенные звонки. Зовётся после sync и после перезагрузки. */
+    static synchronized void scheduleAll(Context c) {
+        long now = System.currentTimeMillis();
+        List<Alarm> list = load(c);
+        boolean changed = false;
+
+        for (Alarm a : list) {
+            cancelClock(c, a.id * 2);
+            if (!a.enabled) continue;
+            long at = a.isOneShot() ? a.oneShotAt : nextTrigger(a, now);
+            if (a.isOneShot() && at <= now) {
+                // время прошло, пока телефон был выключен: пропущенный одноразовый не звонит «завтра»
+                a.enabled = false;
+                a.fired = true;
+                addFired(c, a.id);
+                changed = true;
+                continue;
+            }
+            if (at > 0) setClock(c, a.id * 2, a.id, false, at);
+        }
+        if (changed) save(c, list);
+
+        JSONObject snooze = loadSnooze(c);
+        boolean snoozeChanged = false;
+        Iterator<String> keys = snooze.keys();
+        List<String> drop = new ArrayList<>();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            int id = Integer.parseInt(key);
+            long at = snooze.optLong(key, 0);
+            Alarm a = findIn(list, id);
+            boolean alive = id == Alarm.TEST_ID || a != null; // выключенные пользователем убирает sync()
+            if (alive && at > now) setClock(c, id * 2 + 1, id, true, at);
+            else {
+                cancelClock(c, id * 2 + 1);
+                drop.add(key);
+            }
+        }
+        for (String key : drop) {
+            snooze.remove(key);
+            snoozeChanged = true;
+        }
+        if (snoozeChanged) saveSnooze(c, snooze);
+    }
+
+    /** Откладывает звонок: сработает в момент at, даже если приложение закрыто */
+    static synchronized void scheduleSnooze(Context c, int alarmId, long at) {
+        JSONObject snooze = loadSnooze(c);
+        try {
+            snooze.put(String.valueOf(alarmId), at);
+        } catch (JSONException e) {
+            return;
+        }
+        saveSnooze(c, snooze);
+        setClock(c, alarmId * 2 + 1, alarmId, true, at);
+    }
+
+    private static void removeSnooze(Context c, int alarmId) {
+        JSONObject snooze = loadSnooze(c);
+        if (snooze.has(String.valueOf(alarmId))) {
+            snooze.remove(String.valueOf(alarmId));
+            saveSnooze(c, snooze);
+        }
+    }
+
+    /**
+     * Будильник сработал (вызывает AlarmReceiver). Возвращает будильник, который надо звонить, или null.
+     * Заодно ставит следующее срабатывание повторяющегося и «закрывает» одноразовый.
+     */
+    static synchronized Alarm onFired(Context c, int id, boolean wasSnooze) {
+        List<Alarm> list = load(c);
+        Alarm a = id == Alarm.TEST_ID ? Alarm.test() : findIn(list, id);
+        if (a == null) return null;
+
+        if (wasSnooze) {
+            removeSnooze(c, id);
+            return a;
+        }
+        if (!a.enabled) return null;
+        if (a.isOneShot()) {
+            a.enabled = false;
+            a.fired = true;
+            addFired(c, id);
+            save(c, list);
+        } else {
+            long at = nextTrigger(a, System.currentTimeMillis());
+            if (at > 0) setClock(c, a.id * 2, a.id, false, at);
+        }
+        return a;
+    }
+
+    /* ---------- AlarmManager ---------- */
+
+    private static PendingIntent fireIntent(Context c, int requestCode, int alarmId, boolean snooze, int flags) {
+        Intent i = new Intent(c, AlarmReceiver.class)
+                .setAction(ACTION_FIRE)
+                .setData(Uri.parse("mimi://alarm/" + requestCode)) // отличает один будильник от другого
+                .putExtra(EXTRA_ID, alarmId)
+                .putExtra(EXTRA_SNOOZE, snooze);
+        return PendingIntent.getBroadcast(c, requestCode, i, flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * Ставит именно «будильник» (setAlarmClock): Android считает его будильником, значок в статус-баре,
+     * срабатывает в Doze, не требует разрешения на точные будильники.
+     */
+    private static void setClock(Context c, int requestCode, int alarmId, boolean snooze, long at) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent show = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent showPi = PendingIntent.getActivity(c, 0, show, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, showPi),
+                    fireIntent(c, requestCode, alarmId, snooze, PendingIntent.FLAG_UPDATE_CURRENT));
+        } catch (SecurityException e) {
+            Log.e(TAG, "Android не дал поставить будильник", e);
+        }
+    }
+
+    private static void cancelClock(Context c, int requestCode) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = fireIntent(c, requestCode, 0, false, PendingIntent.FLAG_NO_CREATE);
+        if (pi != null) {
+            am.cancel(pi);
+            pi.cancel();
+        }
+    }
+}

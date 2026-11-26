@@ -2,8 +2,14 @@
 const now = useNow()
 const hello = computed(() => (now.value ? greetingFor(now.value) : null))
 
-// Пока заглушка из макета. В Спринте 4 возьмём из списка будильников, в Спринте 5 — из настроек сна.
-const nextAlarm = { when: 'Завтра, 07:30', bedtime: 'Ложись в 22:30' }
+// Ближайший включённый будильник. Плашка «Ложись в 22:30» пока заглушка из макета: настоящие данные появятся в Спринте 5.
+const { alarms } = useAlarms()
+const nextWhen = computed(() => {
+  if (!now.value) return '\u00a0'
+  const next = findNext(alarms.value, now.value)
+  return next ? formatWhen(next.at, now.value) : 'Пока не заведён'
+})
+const bedtime = 'Ложись в 22:30'
 </script>
 
 <template>
@@ -27,9 +33,9 @@ const nextAlarm = { when: 'Завтра, 07:30', bedtime: 'Ложись в 22:30
     <section class="next" aria-label="Следующий будильник">
       <div>
         <div class="next__label">Следующий будильник</div>
-        <div class="next__when">{{ nextAlarm.when }}</div>
+        <div class="next__when">{{ nextWhen }}</div>
       </div>
-      <div class="next__chip">{{ nextAlarm.bedtime }}</div>
+      <div class="next__chip">{{ bedtime }}</div>
     </section>
   </main>
 </template>
