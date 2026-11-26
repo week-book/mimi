@@ -14,7 +14,7 @@ const hideNav = computed(() => route.meta.hideNav === true)
     <div class="shell__page">
       <slot />
     </div>
-    <BottomNav v-if="!hideNav" />
+    <BottomNav v-if="!hideNav" :night="variant === 'night'" />
   </div>
 </template>
 

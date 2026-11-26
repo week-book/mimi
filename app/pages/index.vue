@@ -2,14 +2,15 @@
 const now = useNow()
 const hello = computed(() => (now.value ? greetingFor(now.value) : null))
 
-// Ближайший включённый будильник. Плашка «Ложись в 22:30» пока заглушка из макета: настоящие данные появятся в Спринте 5.
+// Ближайший включённый будильник и время отбоя из настроек «Сна».
 const { alarms } = useAlarms()
 const nextWhen = computed(() => {
   if (!now.value) return '\u00a0'
   const next = findNext(alarms.value, now.value)
   return next ? formatWhen(next.at, now.value) : 'Пока не заведён'
 })
-const bedtime = 'Ложись в 22:30'
+const { sleep } = useSleep()
+const bedtime = computed(() => `Ложись в ${bedTimeText(sleep)}`)
 </script>
 
 <template>

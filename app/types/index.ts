@@ -30,3 +30,16 @@ export interface Alarm {
   gentleWake: boolean // громкость нарастает постепенно
   snoozeMinutes: SnoozeMinutes
 }
+
+// ---------- Сон (Спринт 5) ----------
+
+export type SleepLeadMinutes = 15 | 30 | 45 | 60
+
+export interface SleepSettings {
+  bedHour: number // время отбоя, 0–23
+  bedMinute: number // 0–59
+  wakeHour: number // время подъёма, 0–23
+  wakeMinute: number // 0–59
+  reminderOn: boolean // присылать ли напоминание «пора спать»
+  leadMinutes: SleepLeadMinutes // за сколько минут до отбоя напомнить
+}

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// night: тёмная панель на экране «Сон»
+defineProps<{ night?: boolean }>()
+
 // Иконки из макета (обводка 1.8)
 const items = [
   { to: '/', label: 'Часы', paths: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z', 'M12 7v5l3 2'] },
@@ -13,7 +16,7 @@ const items = [
 </script>
 
 <template>
-  <nav class="nav" aria-label="Основная навигация">
+  <nav class="nav" :class="{ 'nav--night': night }" aria-label="Основная навигация">
     <NuxtLink v-for="it in items" :key="it.to" :to="it.to" class="nav__item">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="nav__icon">
         <path v-for="p in it.paths" :key="p" :d="p" />
@@ -57,6 +60,12 @@ const items = [
 .nav__item.router-link-exact-active {
   background: var(--c-pink-pale);
   color: var(--c-primary);
+}
+.nav--night { background: rgba(255, 255, 255, 0.08); }
+.nav--night .nav__item { color: var(--c-night-text); }
+.nav--night .nav__item.router-link-exact-active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--c-night-pink);
 }
 .nav__item:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 .nav__icon {
