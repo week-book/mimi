@@ -10,7 +10,13 @@
     "postinstall": "nuxt prepare",
     "cap:sync": "nuxt generate && cap sync android",
     "android": "npm run cap:sync && cap open android",
-    "android:push": "npm run cap:sync && rsync -a --delete --exclude build --exclude .gradle --exclude local.properties android/ /mnt/c/dev/mimi/android/"
+    "android:push": "npm run cap:sync && rsync -a --delete --exclude build --exclude .gradle --exclude local.properties android/ /mnt/c/dev/mimi/android/",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:tz": "node scripts/test-tz.mjs",
+    "typecheck": "nuxt typecheck",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",
@@ -23,6 +29,15 @@
   "devDependencies": {
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
-    "@vite-pwa/nuxt": "^2.0.3"
+    "@nuxt/eslint": "^1.17.0",
+    "@nuxt/test-utils": "^4.4.0",
+    "@vite-pwa/nuxt": "^2.0.3",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "eslint": "^10.16.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
   }
 }

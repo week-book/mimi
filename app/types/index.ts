@@ -43,3 +43,10 @@ export interface SleepSettings {
   reminderOn: boolean // присылать ли напоминание «пора спать»
   leadMinutes: SleepLeadMinutes // за сколько минут до отбоя напомнить
 }
+
+// Старый Safari/WebView отдаёт аудио под префиксом webkit
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext
+  }
+}

@@ -192,14 +192,14 @@ export function useLofi() {
   function scheduleStep(stepIndex: number, time: number) {
     const barIndex = Math.floor(stepIndex / LOFI_STEPS_PER_BAR) % LOFI_BARS
     const posInBar = stepIndex % LOFI_STEPS_PER_BAR
-    const chord = LOFI_CHORDS[barIndex]
+    const chord = LOFI_CHORDS[barIndex]!
 
     if (posInBar === 0) {
       playPadChord(chord, time, LOFI_BAR_DUR)
-      playBassNote(chord[0], time, 1)
+      playBassNote(chord[0]!, time, 1)
     }
     if (posInBar === 4) {
-      playBassNote(chord[0], time, 0.6)
+      playBassNote(chord[0]!, time, 0.6)
     }
     if (posInBar === 0 || posInBar === 4) playKick(time)
     if (posInBar === 2 || posInBar === 6) playSnare(time)

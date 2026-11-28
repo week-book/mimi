@@ -1,0 +1,34 @@
+import { defineConfig } from 'vitest/config'
+import { defineVitestProject } from '@nuxt/test-utils/config'
+
+// Пояс задаётся только для тестов: приложение, сборка и APK живут по системному времени.
+// MIMI_TEST_TZ нужен скрипту test:tz, чтобы прогнать логику в других поясах.
+process.env.TZ = process.env.MIMI_TEST_TZ ?? 'Europe/Stockholm'
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        // Чистые функции без автоимпортов Nuxt
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['tests/unit/**/*.test.ts'],
+        },
+      },
+      // Композаблы и компоненты: окружение Nuxt, работают автоимпорты и `~`
+      await defineVitestProject({
+        test: {
+          name: 'nuxt',
+          environment: 'nuxt',
+          include: ['tests/nuxt/**/*.test.ts'],
+        },
+      }),
+    ],
+    coverage: {
+      provider: 'v8',
+      include: ['app/**/*.{ts,vue}'],
+      reporter: ['text-summary', 'html'],
+    },
+  },
+})

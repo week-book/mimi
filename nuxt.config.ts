@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   // собираем обычный SPA (npm run generate → .output/public)
   ssr: false,
 
-  modules: ['@vite-pwa/nuxt'],
+  modules: ['@vite-pwa/nuxt', '@nuxt/eslint'],
 
   css: [
     // Nunito лежит внутри приложения, поэтому работает офлайн и в Capacitor

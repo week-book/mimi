@@ -29,7 +29,7 @@ export function useBreathing() {
     let i = 0
     const step = () => {
       if (!active.value) return
-      phase.value = phases[i].label
+      phase.value = phases[i]!.label
       phaseVisible.value = true
       phaseTimeoutId = setTimeout(() => {
         // текущая фаза (например, вдох или задержка) доиграла до конца —
@@ -46,7 +46,7 @@ export function useBreathing() {
         }
         i = (i + 1) % phases.length
         step()
-      }, phases[i].dur * 1000)
+      }, phases[i]!.dur * 1000)
     }
     step()
   }
