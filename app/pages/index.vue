@@ -25,7 +25,7 @@ const bedtime = computed(() => `Ложись в ${bedTimeText(sleep)}`)
     </div>
 
     <div class="home__mimi">
-      <Mimi :size="130" />
+      <Mimi :size="130" alive />
       <p class="home__bubble">{{ hello?.phrase ?? '\u00a0' }}</p>
     </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // night: тёмная панель на экране «Сон»
 defineProps<{ night?: boolean }>()
+const sounds = useUiSounds()
 
 // Иконки из макета (обводка 1.8)
 const items = [
@@ -17,7 +18,7 @@ const items = [
 
 <template>
   <nav class="nav" :class="{ 'nav--night': night }" aria-label="Основная навигация">
-    <NuxtLink v-for="it in items" :key="it.to" :to="it.to" class="nav__item">
+    <NuxtLink v-for="it in items" :key="it.to" :to="it.to" class="nav__item" @click="sounds.tap()">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="nav__icon">
         <path v-for="p in it.paths" :key="p" :d="p" />
       </svg>

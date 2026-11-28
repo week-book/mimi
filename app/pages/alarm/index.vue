@@ -55,7 +55,7 @@ async function testRing() {
         <h1 class="alarms__title">Будильники</h1>
         <p class="alarms__sub">Мими разбудит тебя нежно</p>
       </div>
-      <Mimi :size="76" />
+      <Mimi :size="76" alive />
     </header>
 
     <section v-if="status && !status.notifications" class="notice" aria-label="Нужно разрешение">

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 defineProps<{ label: string }>() // для скринридера, например «Эмбиент»
 const model = defineModel<boolean>({ required: true })
+const sounds = useUiSounds()
+
+function flip() {
+  model.value = !model.value
+  sounds.toggle(model.value)
+}
 </script>
 
 <template>
@@ -11,7 +17,7 @@ const model = defineModel<boolean>({ required: true })
     :class="{ 'switch--on': model }"
     :aria-checked="model"
     :aria-label="label"
-    @click="model = !model"
+    @click="flip"
   >
     <span class="switch__knob" />
   </button>
