@@ -13,9 +13,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Iterator;
 import java.util.List;
+import java.util.TimeZone;
 
 /**
  * Копия списка будильников на стороне Android и всё, что связано с расписанием.
@@ -153,22 +153,9 @@ final class AlarmStore {
 
     /* ---------- расписание ---------- */
 
-    /** Ближайшее срабатывание строго после from; -1, если не найдено. Тот же алгоритм: app/utils/alarms.ts */
+    /** Ближайшее срабатывание строго после from в поясе телефона; -1, если не найдено. Сам расчёт: Schedule.nextTrigger */
     static long nextTrigger(Alarm a, long from) {
-        Calendar base = Calendar.getInstance();
-        base.setTimeInMillis(from);
-        for (int i = 0; i < 8; i++) {
-            Calendar t = (Calendar) base.clone();
-            t.add(Calendar.DAY_OF_YEAR, i);
-            t.set(Calendar.HOUR_OF_DAY, a.hour);
-            t.set(Calendar.MINUTE, a.minute);
-            t.set(Calendar.SECOND, 0);
-            t.set(Calendar.MILLISECOND, 0);
-            if (t.getTimeInMillis() <= from) continue;
-            int iso = (t.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1; // Вс(1) → 7, Пн(2) → 1
-            if (a.ringsOn(iso)) return t.getTimeInMillis();
-        }
-        return -1;
+        return Schedule.nextTrigger(a, from, TimeZone.getDefault());
     }
 
     /** Расставляет все включённые будильники и отложенные звонки. Зовётся после sync и после перезагрузки. */
@@ -214,6 +201,17 @@ final class AlarmStore {
             snoozeChanged = true;
         }
         if (snoozeChanged) saveSnooze(c, snooze);
+    }
+
+    /**
+     * Сменился часовой пояс. Одноразовые будильники пересчитываются на «то же время по местным часам»
+     * (Schedule.rebaseOneShots), потом всё расставляется заново. При перезагрузке и смене времени так не делаем:
+     * там абсолютный момент должен остаться прежним.
+     */
+    static synchronized void onTimezoneChanged(Context c) {
+        List<Alarm> list = load(c);
+        if (Schedule.rebaseOneShots(list, System.currentTimeMillis(), TimeZone.getDefault())) save(c, list);
+        scheduleAll(c);
     }
 
     /** Откладывает звонок: сработает в момент at, даже если приложение закрыто */
