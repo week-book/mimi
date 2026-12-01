@@ -25,3 +25,7 @@ logs
 
 # Test output
 coverage
+
+# Playwright: отчёты и результаты прогонов (эталонные скриншоты e2e/__screenshots__ в репозитории)
+e2e/.results
+e2e/.report

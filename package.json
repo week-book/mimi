@@ -16,7 +16,10 @@
     "test:coverage": "vitest run --coverage",
     "test:tz": "node scripts/test-tz.mjs",
     "typecheck": "nuxt typecheck",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "e2e": "nuxt generate && playwright test",
+    "e2e:update": "nuxt generate && playwright test --update-snapshots",
+    "e2e:report": "playwright show-report e2e/.report"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",
@@ -27,10 +30,12 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/test-utils": "^4.4.0",
+    "@playwright/test": "^1.65.1",
     "@vite-pwa/nuxt": "^2.0.3",
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
