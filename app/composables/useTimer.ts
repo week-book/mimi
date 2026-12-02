@@ -63,12 +63,7 @@ export function useTimer(initialMinutes = 5) {
     }, 1000)
   }
 
-  function pause() {
-    running.value = false
-    if (intervalId) clearInterval(intervalId)
-    intervalId = null
-  }
-
+  // Остаток при остановке сохраняется, поэтому следующий start() продолжает с него. Полный возврат делает reset().
   function stop() {
     running.value = false
     if (intervalId) clearInterval(intervalId)
@@ -86,5 +81,5 @@ export function useTimer(initialMinutes = 5) {
     remaining.value = totalSeconds.value
   }
 
-  return { totalSeconds, remaining, running, display, start, pause, stop, reset, setDuration }
+  return { totalSeconds, remaining, running, display, start, pause: stop, stop, reset, setDuration }
 }
