@@ -34,10 +34,10 @@ vi.mock('@capacitor/local-notifications', () => ({
  */
 async function fresh() {
   vi.resetModules()
-  const { startAlarmRuntime } = await import('~/composables/useAlarmRuntime')
+  const { startAlarmRuntime, stopAlarmRuntime } = await import('~/composables/useAlarmRuntime')
   const { useAlarms, newAlarmDraft } = await import('~/composables/useAlarms')
   const { useRinger } = await import('~/composables/useRinger')
-  return { startAlarmRuntime, alarms: useAlarms(), ringer: useRinger(), newAlarmDraft }
+  return { startAlarmRuntime, stopAlarmRuntime, alarms: useAlarms(), ringer: useRinger(), newAlarmDraft }
 }
 
 /** Роутер-заглушка: replace меняет текущий путь, как настоящий */
@@ -503,5 +503,107 @@ describe('useAlarmRuntime: Android-ветка (мок)', () => {
     vi.advanceTimersByTime(30_000)
     expect(ctx.ringer.ringing.value?.source).toBe('web')
     expect(cap.plugin.consumeFired).not.toHaveBeenCalled()
+  })
+})
+
+describe('useAlarmRuntime: stopAlarmRuntime (сброс `started` для тестов)', () => {
+  async function setupWeb() {
+    vi.setSystemTime(tuesday(7, 29, 30))
+    const ctx = await fresh()
+    const alarm = ctx.alarms.add({ ...ctx.newAlarmDraft(), hour: 7, minute: 30, days: [2] })
+    const r = fakeRouter()
+    const start = () => ctx.startAlarmRuntime(r.router as unknown as Router)
+    start()
+    return { ...ctx, ...r, alarm, start }
+  }
+
+  it('снимает сторожа в браузере: таймеров нет, звонка в нужную минуту нет', async () => {
+    const { ringer, stopAlarmRuntime } = await setupWeb()
+    expect(vi.getTimerCount()).toBe(1)
+    stopAlarmRuntime()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(60_000)
+    expect(ringer.ringing.value).toBeNull()
+  })
+
+  it('снимает слежение за звонком: экран /ring больше не открывается', async () => {
+    const { ringer, alarm, router, stopAlarmRuntime } = await setupWeb()
+    stopAlarmRuntime()
+    ringer.triggerWeb(alarm)
+    await flush()
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('после остановки запускается заново: один сторож и звонок в свою минуту', async () => {
+    const { ringer, alarm, start, stopAlarmRuntime } = await setupWeb()
+    stopAlarmRuntime()
+    start()
+    start() // повторный запуск по-прежнему ничего не дублирует
+    expect(vi.getTimerCount()).toBe(1)
+    vi.advanceTimersByTime(30_000)
+    expect(ringer.ringing.value).toMatchObject({ alarmId: alarm.id, source: 'web' })
+  })
+
+  it('без запуска и при повторном вызове ничего не ломает', async () => {
+    const { stopAlarmRuntime, start } = await setupWeb()
+    stopAlarmRuntime()
+    expect(() => stopAlarmRuntime()).not.toThrow()
+    expect(vi.getTimerCount()).toBe(0)
+    start()
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
+  describe('Android-ветка', () => {
+    async function setupNative(handle: { remove: () => void } | undefined = { remove: vi.fn() }) {
+      cap.isNative = true
+      cap.platform = 'android'
+      const added: [string, () => void][] = []
+      const removed: [string, () => void][] = []
+      vi.spyOn(document, 'addEventListener').mockImplementation(((type: string, cb: () => void) => {
+        added.push([type, cb])
+      }) as typeof document.addEventListener)
+      vi.spyOn(document, 'removeEventListener').mockImplementation(((type: string, cb: () => void) => {
+        removed.push([type, cb])
+      }) as typeof document.removeEventListener)
+      cap.plugin.addListener.mockResolvedValue(handle)
+      const ctx = await fresh()
+      const r = fakeRouter()
+      const start = () => ctx.startAlarmRuntime(r.router as unknown as Router)
+      start()
+      await flush()
+      return { ...ctx, added, removed, handle: handle as { remove: ReturnType<typeof vi.fn> }, start }
+    }
+
+    it('снимает обработчик visibilitychange: тот самый, что был повешен', async () => {
+      const { added, removed, stopAlarmRuntime } = await setupNative()
+      const [type, cb] = added.find(([t]) => t === 'visibilitychange')!
+      stopAlarmRuntime()
+      expect(removed).toEqual([[type, cb]])
+    })
+
+    it('снимает подписку на ringingChanged у плагина', async () => {
+      const { handle, stopAlarmRuntime } = await setupNative()
+      expect(handle.remove).not.toHaveBeenCalled()
+      stopAlarmRuntime()
+      await flush()
+      expect(handle.remove).toHaveBeenCalledTimes(1)
+    })
+
+    it('после остановки подписки заводятся заново, по одной', async () => {
+      const { added, start, stopAlarmRuntime } = await setupNative()
+      stopAlarmRuntime()
+      await flush()
+      start()
+      await flush()
+      expect(cap.plugin.addListener).toHaveBeenCalledTimes(2)
+      expect(added.filter(([t]) => t === 'visibilitychange')).toHaveLength(2)
+    })
+
+    it('плагин не вернул подписку (undefined): остановка не падает', async () => {
+      const { stopAlarmRuntime, removed } = await setupNative(undefined)
+      expect(() => stopAlarmRuntime()).not.toThrow()
+      await flush()
+      expect(removed.map(([t]) => t)).toEqual(['visibilitychange'])
+    })
   })
 })

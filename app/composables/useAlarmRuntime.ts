@@ -2,6 +2,8 @@ import { watch } from 'vue'
 import type { Router } from 'vue-router'
 
 let started = false
+// всё, что запустил startAlarmRuntime и что можно снять (для тестов и повторного запуска)
+const teardown: (() => void)[] = []
 
 /**
  * Запускается один раз при старте приложения (plugins/alarm-runtime.client.ts).
@@ -17,7 +19,7 @@ export function startAlarmRuntime(router: Router) {
   const ringer = useRinger()
   const onRing = () => router.currentRoute.value.path === '/ring'
 
-  watch(
+  const stopWatch = watch(
     ringer.ringing,
     (now, before) => {
       if (now && !onRing()) void router.replace('/ring')
@@ -25,6 +27,7 @@ export function startAlarmRuntime(router: Router) {
     },
     { flush: 'post' },
   )
+  teardown.push(stopWatch)
 
   if (hasNativeAlarms()) {
     const refresh = async () => {
@@ -38,14 +41,17 @@ export function startAlarmRuntime(router: Router) {
     }
 
     // заодно забираем «одноразовые отзвонили», чтобы при следующем сохранении списка они не включились заново
-    void MimiAlarm.addListener('ringingChanged', (info) => {
+    const listener = MimiAlarm.addListener('ringingChanged', (info) => {
       ringer.applyNative(info)
       void refresh()
     })
+    teardown.push(() => void Promise.resolve(listener).then((h) => h?.remove()))
     // после сворачивания и возвращения: пока приложение было свёрнуто, мог пройти звонок
-    document.addEventListener('visibilitychange', () => {
+    const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh()
-    })
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    teardown.push(() => document.removeEventListener('visibilitychange', onVisible))
     // сначала узнаём, что произошло без нас, и только потом перезаписываем расписание
     void refresh().then(() => syncNativeAlarms(rawAlarms()))
     return
@@ -54,7 +60,7 @@ export function startAlarmRuntime(router: Router) {
   // Браузер и PWA: звонить умеет только открытая страница
   const minuteKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}-${d.getMinutes()}`
   let lastKey = minuteKey(new Date())
-  setInterval(() => {
+  const watchdog = setInterval(() => {
     const d = new Date()
     const key = minuteKey(d)
     if (key === lastKey) return
@@ -64,4 +70,11 @@ export function startAlarmRuntime(router: Router) {
     )
     if (due) ringer.triggerWeb(due)
   }, 1000)
+  teardown.push(() => clearInterval(watchdog))
+}
+
+/** Для тестов: снимает всё, что поставил `startAlarmRuntime`, и разрешает запустить его заново */
+export function stopAlarmRuntime() {
+  for (const off of teardown.splice(0)) off()
+  started = false
 }
