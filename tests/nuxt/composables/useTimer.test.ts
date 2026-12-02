@@ -290,3 +290,43 @@ describe('useTimer: время считается по тикам, а не по 
     expect(t.remaining.value).toBe(59)
   })
 })
+
+// Гипотеза из заметок («Исходное состояние», находки Спринта 11): каждый тик вычитает ровно секунду, поэтому,
+// если WebView притормозит интервалы (свёрнутое приложение, сон экрана), сессия растягивается.
+// Тормоза воспроизводим так: системные часы уходят вперёд, а интервал за это время срабатывает один раз.
+describe('useTimer: притормаживание интервалов (дрейф)', () => {
+  const T0 = new Date(2026, 2, 10, 9, 0, 0)
+  // Пока в useTimer остаток считается по тикам, эти тесты падают (it.fails). Исправление отсчётом от конечного момента
+  // идёт следующим коммитом и снимает пометку.
+
+  it.fails('запоздавший тик догоняет настоящее время: остаток считается по часам, а не по числу тиков', () => {
+    vi.setSystemTime(T0)
+    const t = useTimer(1)
+    t.start()
+    sec(1)
+    vi.setSystemTime(T0.getTime() + 31_000) // 30 секунд интервал «спал»
+    sec(1) // и сработал один раз; от старта прошло 32 секунды
+    expect(t.remaining.value).toBe(28)
+  })
+
+  it.fails('если интервал спал дольше сессии, она заканчивается на первом же тике', () => {
+    vi.setSystemTime(T0)
+    const onFinish = vi.fn()
+    const t = useTimer(1)
+    t.start(onFinish)
+    vi.setSystemTime(T0.getTime() + 120_000)
+    sec(1)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+    expect(t.remaining.value).toBe(0)
+    expect(t.running.value).toBe(false)
+  })
+
+  it.fails('пауза после «сна» интервала сохраняет настоящий остаток, а не устаревший', () => {
+    vi.setSystemTime(T0)
+    const t = useTimer(1)
+    t.start()
+    vi.setSystemTime(T0.getTime() + 20_000) // тиков не было
+    t.pause()
+    expect(t.remaining.value).toBe(40)
+  })
+})
