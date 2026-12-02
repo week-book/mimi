@@ -90,9 +90,8 @@ describe('ToggleSwitch: клик', () => {
 })
 
 describe('ToggleSwitch: звук', () => {
-  // Находка Спринта 12: `flip()` читает `model.value` сразу после записи. Пока родитель не перерисовался,
-  // там ещё старое значение, и в `sounds.toggle` уходит обратное. Тест фиксирует текущее поведение,
-  // исправление (звать `sounds.toggle(!model.value)` до записи) вынесено в Спринт 15.
+  // Находка Спринта 12: `flip()` читал `model.value` сразу после записи, и в `sounds.toggle` уходило старое значение.
+  // Тест ниже описывает правильное поведение; пока код не исправлен, он помечен it.fails.
   it('звук зовётся при каждом клике', async () => {
     const { wrapper } = await mountSwitch(false)
     await wrapper.trigger('click')
@@ -100,10 +99,9 @@ describe('ToggleSwitch: звук', () => {
     expect(sounds.toggle).toHaveBeenCalledTimes(2)
   })
 
-  it('какое значение уходит в sounds.toggle (поведение при v-model у родителя)', async () => {
+  it.fails('в sounds.toggle уходит новое значение (при v-model у родителя)', async () => {
     const { wrapper } = await mountSwitch(false)
     await wrapper.trigger('click')
-    // включили, но звук получил «старое» значение
-    expect(sounds.toggle).toHaveBeenLastCalledWith(false)
+    expect(sounds.toggle).toHaveBeenLastCalledWith(true)
   })
 })
