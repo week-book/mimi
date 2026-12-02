@@ -4,8 +4,10 @@ const model = defineModel<boolean>({ required: true })
 const sounds = useUiSounds()
 
 function flip() {
-  model.value = !model.value
-  sounds.toggle(model.value)
+  // model.value после записи ещё старое (обновится, когда родитель применит v-model), поэтому считаем один раз
+  const next = !model.value
+  model.value = next
+  sounds.toggle(next)
 }
 </script>
 
