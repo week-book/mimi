@@ -1,79 +1,16 @@
 <script setup lang="ts">
-import type { SleepLeadMinutes } from '~/types'
-
 // Экран по макету «Сон»: тёмный фон, засыпающая Мими, время отбоя, подъём и часы сна, переключатель напоминания.
 definePageMeta({ bg: 'night' })
 
 const now = useNow()
-const { sleep, update } = useSleep()
+const { sleep } = useSleep()
 
 const hours = computed(() => formatDuration(sleepMinutes(sleep)))
 const status = computed(() => (now.value ? bedStatus(sleep, now.value) : null))
 
-// ---------- изменение времени ----------
-// Нажатие на время отбоя или подъёма открывает барабаны (те же, что в редакторе будильника)
-type Editing = 'bed' | 'wake'
-const editing = ref<Editing | null>(null)
-const editor = ref<HTMLElement | null>(null)
-
-function toggleEditing(which: Editing) {
-  editing.value = editing.value === which ? null : which
-  if (editing.value) {
-    void nextTick(() => editor.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
-  }
-}
-
-const hourModel = computed({
-  get: () => (editing.value === 'bed' ? sleep.bedHour : sleep.wakeHour),
-  set: (v: number) => update(editing.value === 'bed' ? { bedHour: v } : { wakeHour: v }),
-})
-const minuteModel = computed({
-  get: () => (editing.value === 'bed' ? sleep.bedMinute : sleep.wakeMinute),
-  set: (v: number) => update(editing.value === 'bed' ? { bedMinute: v } : { wakeMinute: v }),
-})
-
-// ---------- напоминание ----------
-const native = ref(false)
-const permission = ref<SleepPermission>('n/a')
-const testSent = ref(false)
-let testTimer: ReturnType<typeof setTimeout> | undefined
-
-onMounted(async () => {
-  native.value = hasSleepReminders()
-  permission.value = await readSleepPermission()
-})
-onBeforeUnmount(() => clearTimeout(testTimer))
-
-const needsPermission = computed(() => native.value && sleep.reminderOn && permission.value !== 'granted')
-
-async function allowNotifications() {
-  permission.value = await requestSleepPermission()
-  await syncSleepReminder({ ...sleep })
-}
-
-async function setReminder(on: boolean) {
-  update({ reminderOn: on })
-  if (on && native.value && permission.value !== 'granted') {
-    // расписание уже ушло без разрешения, поэтому после ответа ставим его ещё раз
-    await allowNotifications()
-  }
-}
-const reminderModel = computed({ get: () => sleep.reminderOn, set: (v: boolean) => void setReminder(v) })
-
-const lead = computed({
-  get: () => sleep.leadMinutes,
-  set: (v: string | number) => update({ leadMinutes: Number(v) as SleepLeadMinutes }),
-})
-const leadOptions = LEAD_OPTIONS.map((m) => ({ value: m, label: `${m} мин` }))
-
-async function sendTest() {
-  const ok = await scheduleSleepTest({ ...sleep }, 10)
-  permission.value = await readSleepPermission()
-  if (!ok) return
-  testSent.value = true
-  clearTimeout(testTimer)
-  testTimer = setTimeout(() => (testSent.value = false), 10_000)
-}
+const { editing, editor, toggleEditing, hourModel, minuteModel } = useBedtimeEditor()
+const { native, testSent, needsPermission, allowNotifications, reminderModel, lead, leadOptions, sendTest } =
+  useSleepReminder()
 </script>
 
 <template>

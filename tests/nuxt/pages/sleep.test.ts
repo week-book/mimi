@@ -13,8 +13,8 @@ const native = vi.hoisted(() => ({
   has: vi.fn(() => false),
   read: vi.fn(async () => 'n/a' as string),
   request: vi.fn(async () => 'granted' as string),
-  sync: vi.fn(async () => {}),
-  test: vi.fn(async () => true),
+  sync: vi.fn(async (_s?: unknown) => {}),
+  test: vi.fn(async (_s?: unknown, _seconds?: number) => true),
 }))
 mockNuxtImport('hasSleepReminders', () => native.has)
 mockNuxtImport('readSleepPermission', () => native.read)
