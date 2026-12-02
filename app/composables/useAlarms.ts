@@ -1,10 +1,11 @@
 import { reactive, computed } from 'vue'
 import type { Alarm, AlarmMelodyId, SnoozeMinutes } from '~/types'
 import { clampInt } from '~/utils/number'
+import { createJsonStorage } from '~/utils/storage'
 
 export type AlarmDraft = Omit<Alarm, 'id'>
 
-const STORAGE_KEY = 'mimi:alarms:v1'
+const storage = createJsonStorage('mimi:alarms:v1')
 const MELODIES: AlarmMelodyId[] = ['bell']
 
 // Новый будильник из макета: 07:30, по будням, мягкое пробуждение, откладывание на 10 минут
@@ -21,7 +22,6 @@ export const newAlarmDraft = (): AlarmDraft => ({
 
 // Единый список на всё приложение, как useSettings: экран списка, редактор и «Часы» читают один объект.
 const state = reactive<{ alarms: Alarm[] }>({ alarms: [] })
-let loaded = false
 
 // Каждое поле проверяем отдельно: если формат поменяется, битая запись не должна ломать экран.
 function sanitize(raw: unknown): Alarm | null {
@@ -45,30 +45,17 @@ function sanitize(raw: unknown): Alarm | null {
   }
 }
 
-function load() {
-  if (typeof window === 'undefined') return
-  loaded = true
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return
-    const saved = JSON.parse(raw) as { alarms?: unknown }
-    if (!Array.isArray(saved.alarms)) return
-    const seen = new Set<number>()
-    state.alarms = saved.alarms
-      .map(sanitize)
-      .filter((a): a is Alarm => a !== null && !seen.has(a.id) && !!seen.add(a.id))
-  } catch {
-    // повреждённые данные: начинаем с пустого списка
-  }
+function applySaved(saved: { alarms?: unknown }) {
+  if (!Array.isArray(saved.alarms)) return
+  const seen = new Set<number>()
+  state.alarms = saved.alarms
+    .map(sanitize)
+    .filter((a): a is Alarm => a !== null && !seen.has(a.id) && !!seen.add(a.id))
 }
 
 function persist() {
   if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ alarms: state.alarms }))
-  } catch {
-    // хранилище недоступно: список живёт до закрытия приложения
-  }
+  storage.save({ alarms: state.alarms })
   // системные будильники Android всегда повторяют этот список
   void syncNativeAlarms(state.alarms)
 }
@@ -76,7 +63,7 @@ function persist() {
 const sortByTime = (a: Alarm, b: Alarm) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute) || a.id - b.id
 
 export function useAlarms() {
-  if (!loaded) load()
+  storage.loadOnce(applySaved)
 
   const sorted = computed(() => [...state.alarms].sort(sortByTime))
 
@@ -125,6 +112,12 @@ export function useAlarms() {
       if (changed) persist()
     },
   }
+}
+
+/** Для тестов: пустой список, и следующий `useAlarms()` снова прочитает хранилище */
+export function resetAlarms() {
+  state.alarms = []
+  storage.reset()
 }
 
 /** Список без реактивной обёртки: для планировщика и сторожа в браузере */

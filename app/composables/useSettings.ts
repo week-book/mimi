@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type { BreathCueStyle, BreathPresetId } from '~/types'
 import { clampInt } from '~/utils/number'
+import { createJsonStorage } from '~/utils/storage'
 
 export interface BreathSettings {
   preset: BreathPresetId
@@ -32,14 +33,14 @@ export function describeBreath(b: { inhale: number; hold: number; exhale: number
   return parts.join(' · ')
 }
 
-const STORAGE_KEY = 'mimi:calm:settings:v1'
+const storage = createJsonStorage('mimi:calm:settings:v1')
 const CUE_STYLES: BreathCueStyle[] = ['off', 'tone', 'interval', 'pulses']
 const PRESET_IDS: BreathPresetId[] = ['4-4', '6-6', '4-7-8', 'custom']
 
 // Настройки живут в localStorage (в Capacitor это localStorage самого приложения,
 // он переживает перезапуск). Состояние одно на всё приложение: и «Покой», и сессия
 // читают один и тот же объект, поэтому лишних сторов (pinia) не нужно.
-const state = reactive<SettingsState>({
+const initialSettings = (): SettingsState => ({
   durationMinutes: 5,
   breath: { preset: '4-4', inhale: 4, hold: 0, exhale: 4 },
   breathCueStyle: 'tone',
@@ -47,50 +48,40 @@ const state = reactive<SettingsState>({
   musicVolume: 0.5,
 })
 
-let loaded = false
+const state = reactive<SettingsState>(initialSettings())
 
-function load() {
-  if (typeof window === 'undefined') return
-  loaded = true
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return
-    const saved = JSON.parse(raw) as Partial<SettingsState>
-    // подтягиваем поле за полем, а не доверяем сохранённой структуре целиком:
-    // если формат поменяется в будущей версии, битые данные не должны ломать экран
-    state.durationMinutes = clampInt(saved.durationMinutes, 1, 180, state.durationMinutes)
-    if (saved.breath && typeof saved.breath === 'object') {
-      const b = saved.breath as Partial<BreathSettings>
-      state.breath = {
-        preset: PRESET_IDS.includes(b.preset as BreathPresetId) ? (b.preset as BreathPresetId) : state.breath.preset,
-        inhale: clampInt(b.inhale, 1, 20, state.breath.inhale),
-        hold: clampInt(b.hold, 0, 20, state.breath.hold),
-        exhale: clampInt(b.exhale, 1, 20, state.breath.exhale),
-      }
+function applySaved(saved: Partial<SettingsState>) {
+  // подтягиваем поле за полем, а не доверяем сохранённой структуре целиком:
+  // если формат поменяется в будущей версии, битые данные не должны ломать экран
+  state.durationMinutes = clampInt(saved.durationMinutes, 1, 180, state.durationMinutes)
+  if (saved.breath && typeof saved.breath === 'object') {
+    const b = saved.breath as Partial<BreathSettings>
+    state.breath = {
+      preset: PRESET_IDS.includes(b.preset as BreathPresetId) ? (b.preset as BreathPresetId) : state.breath.preset,
+      inhale: clampInt(b.inhale, 1, 20, state.breath.inhale),
+      hold: clampInt(b.hold, 0, 20, state.breath.hold),
+      exhale: clampInt(b.exhale, 1, 20, state.breath.exhale),
     }
-    if (CUE_STYLES.includes(saved.breathCueStyle as BreathCueStyle)) {
-      state.breathCueStyle = saved.breathCueStyle as BreathCueStyle
-    }
-    if (typeof saved.ambientOn === 'boolean') state.ambientOn = saved.ambientOn
-    if (typeof saved.musicVolume === 'number') {
-      state.musicVolume = Math.min(1, Math.max(0, saved.musicVolume))
-    }
-  } catch {
-    // повреждённые данные — остаёмся на значениях по умолчанию
+  }
+  if (CUE_STYLES.includes(saved.breathCueStyle as BreathCueStyle)) {
+    state.breathCueStyle = saved.breathCueStyle as BreathCueStyle
+  }
+  if (typeof saved.ambientOn === 'boolean') state.ambientOn = saved.ambientOn
+  if (typeof saved.musicVolume === 'number') {
+    state.musicVolume = Math.min(1, Math.max(0, saved.musicVolume))
   }
 }
 
-function persist() {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch {
-    // хранилище недоступно — просто не сохраняем, сессия работает и так
-  }
+const persist = () => storage.save(state)
+
+/** Для тестов: значения по умолчанию, и следующий `useSettings()` снова прочитает хранилище */
+export function resetSettings() {
+  Object.assign(state, initialSettings())
+  storage.reset()
 }
 
 export function useSettings() {
-  if (!loaded) load()
+  storage.loadOnce(applySaved)
 
   return {
     settings: state,
