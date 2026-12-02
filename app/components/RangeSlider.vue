@@ -25,7 +25,7 @@ function onInput(event: Event) {
     :aria-label="label"
     :style="{ '--fill': fill }"
     @input="onInput"
-  />
+  >
 </template>
 
 <style scoped>

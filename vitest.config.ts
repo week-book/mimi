@@ -32,6 +32,13 @@ export default defineConfig({
       provider: 'v8',
       include: ['app/**/*.{ts,vue}'],
       reporter: ['text-summary', 'html'],
+      // Пороги по факту (Спринт 16), чуть ниже текущих значений, чтобы случайный провал в пару строк не краснил CI,
+      // но потеря покрытия была видна. Сейчас: utils 99-100%, composables 91-98%. Поднимать по мере роста.
+      // Страницы и компоненты не меряем: их защищают сквозные тесты и снимки.
+      thresholds: {
+        'app/utils/**': { statements: 95, branches: 95, functions: 95, lines: 95 },
+        'app/composables/**': { statements: 85, branches: 85, functions: 85, lines: 85 },
+      },
     },
   },
 })

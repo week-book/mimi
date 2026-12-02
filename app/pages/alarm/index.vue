@@ -75,7 +75,7 @@ async function testRing() {
 
     <div v-else class="empty">
       <Mimi eyes="closed" :size="120" />
-      <p class="empty__text">Пока нет будильников.<br />Нажми «+», и Мими разбудит тебя мягко.</p>
+      <p class="empty__text">Пока нет будильников.<br >Нажми «+», и Мими разбудит тебя мягко.</p>
     </div>
 
     <button v-if="native" type="button" class="alarms__test" :disabled="testing" @click="testRing">

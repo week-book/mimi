@@ -1,0 +1,185 @@
+# Проверки на каждый пулреквест (в любую ветку) и на каждый пуш в dev/main.
+# Одна итоговая проверка «CI ok» собирает результат всех остальных: именно её
+# нужно сделать обязательной для защищённой ветки (см. README → «Ветки и пулреквесты»).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+# Новый пуш в пулреквест отменяет прежний, ещё идущий прогон. Пуши в dev/main не отменяются.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Линтер, типы, юнит-тесты с порогами покрытия, логика времени в четырёх поясах
+  checks:
+    name: Линтер, типы, тесты
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Линтер (предупреждения тоже считаются ошибкой)
+        run: npm run lint -- --max-warnings 0
+      - name: Проверка типов
+        run: npm run typecheck
+      - name: Тесты и пороги покрытия
+        run: npm run test:coverage
+      - name: Логика времени в других часовых поясах
+        run: npm run test:tz
+      - name: Отчёт о покрытии
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Сборка делается один раз, сквозные тесты берут готовую
+  build:
+    name: Сборка
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run generate
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-build
+          path: .output/public
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # Сквозные тесты в Chromium: пять проектов (Pixel 7, iPhone 14 и iPad Pro 11 как экраны в Chromium,
+  # Desktop Chrome, 320 px). Скриншоты идут отдельно, чтобы расхождение в картинках
+  # не прятало функциональные ошибки.
+  e2e-chromium:
+    name: Сквозные, Chromium (${{ matrix.scope }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [functional, visual]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: .output/public
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          MIMI_E2E_SCOPE: ${{ matrix.scope }}
+      - name: Отчёт Playwright (картинки «было / стало», trace)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-chromium-${{ matrix.scope }}
+          path: e2e/.report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Настоящий WebKit для iPhone 14 и iPad Pro 11. Скриншотов для WebKit пока нет (см. ROADMAP, бэклог).
+  e2e-webkit:
+    name: Сквозные, WebKit
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: .output/public
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project=iphone-14-webkit --project=ipad-pro-11-webkit
+        env:
+          MIMI_WEBKIT: '1'
+          MIMI_E2E_SCOPE: functional
+      - name: Отчёт Playwright
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-webkit
+          path: e2e/.report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Нативная логика расписания на тех же векторах, что и Vitest (Спринт 13)
+  android-unit:
+    name: Android, JUnit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Gradle-проект ссылается на node_modules/@capacitor/android
+      - run: npm ci
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: gradlew testDebugUnitTest
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Отчёт JUnit
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-junit-report
+          path: android/app/build/reports/tests
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Единственная проверка, которую нужно сделать обязательной в защите ветки:
+  # её имя не меняется, когда в CI добавляются или переименовываются задачи.
+  ci-ok:
+    name: CI ok
+    if: ${{ always() }}
+    needs: [checks, build, e2e-chromium, e2e-webkit, android-unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Какая-то из проверок не прошла
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Результаты задач: $RESULTS"
+          exit 1
+      - name: Все проверки прошли
+        run: echo "ok"

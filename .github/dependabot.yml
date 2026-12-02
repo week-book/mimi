@@ -1,0 +1,9 @@
+# Следит только за версиями GitHub Actions в workflow'ах (раз в неделю).
+# Версии npm-пакетов не трогает: их обновляет автор вручную вместе с package-lock.json.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
