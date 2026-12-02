@@ -1,15 +1,16 @@
+import { dayPartFor } from './dayPart'
+import type { DayPart } from './dayPart'
+
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 
-export function greetingFor(d: Date) {
-  const h = d.getHours()
-  if (h >= 5 && h < 11)
-    return { title: 'Доброе утро', phrase: 'Ты уже молодец, что проснулась. Не спеши, сегодня можно мягко' }
-  if (h >= 11 && h < 17)
-    return { title: 'Добрый день', phrase: 'Попей водички и расправь плечики' }
-  if (h >= 17 && h < 23)
-    return { title: 'Добрый вечер', phrase: 'Вечер — самое время замедлиться' }
-  return { title: 'Доброй ночи', phrase: 'Пора глазкам отдыхать' }
+const GREETINGS: Record<DayPart, { title: string; phrase: string }> = {
+  morning: { title: 'Доброе утро', phrase: 'Ты уже молодец, что проснулась. Не спеши, сегодня можно мягко' },
+  day: { title: 'Добрый день', phrase: 'Попей водички и расправь плечики' },
+  evening: { title: 'Добрый вечер', phrase: 'Вечер — самое время замедлиться' },
+  night: { title: 'Доброй ночи', phrase: 'Пора глазкам отдыхать' },
 }
+
+export const greetingFor = (d: Date) => ({ ...GREETINGS[dayPartFor(d)] })
 
 export const formatDate = (d: Date) =>
   d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
