@@ -1,4 +1,5 @@
 import type { Alarm } from '~/types'
+import { pad2 } from './time'
 
 export const DEFAULT_ALARM_LABEL = 'Будильник'
 export const SNOOZE_OPTIONS = [5, 10, 15] as const

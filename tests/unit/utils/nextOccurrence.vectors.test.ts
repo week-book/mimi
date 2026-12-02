@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vectors from '../../vectors/next-occurrence.json'
+import { nextOccurrence } from '../../../app/utils/alarms'
 
-// pad2 и WEEK_DAYS приходят из автоимпортов Nuxt, поэтому тест живёт в окружении nuxt.
 // Векторы общие с Android (Спринт 13): здесь проверяется TypeScript-версия nextOccurrence.
 
 interface VectorCase {

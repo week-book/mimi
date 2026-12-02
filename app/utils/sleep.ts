@@ -1,4 +1,5 @@
 import type { SleepSettings } from '~/types'
+import { pad2 } from './time'
 
 export const LEAD_OPTIONS = [15, 30, 45, 60] as const
 

@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { SleepSettings } from '~/types'
+import { bedTimeText, reminderTime } from './sleep'
 
 const SLEEP_ID = 3001
 const TEST_ID = 3002

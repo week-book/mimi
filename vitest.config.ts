@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 
@@ -9,7 +10,9 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // Чистые функции без автоимпортов Nuxt
+        // Чистые функции без автоимпортов Nuxt: всё, что им нужно, они импортируют сами.
+        // Алиас `~` тот же, что в Nuxt (папка app), чтобы тесты могли писать `~/utils/...` как остальной код.
+        resolve: { alias: { '~': fileURLToPath(new URL('./app', import.meta.url)) } },
         test: {
           name: 'unit',
           environment: 'node',
