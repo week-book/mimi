@@ -44,6 +44,22 @@ export function useTimer(initialMinutes = 5) {
     osc.stop(ctx.currentTime + 3)
   }
 
+  // Время считаем по часам, а не по числу тиков: если WebView притормозит интервал (свёрнутое приложение,
+  // сон экрана), следующий тик всё равно покажет настоящий остаток, и сессия не растянется.
+  let endAt = 0
+  let finishCallback: (() => void) | undefined
+
+  // Округляем, а не берём потолок: интервал срабатывает чуть раньше или позже ровной секунды, и без этого
+  // секунда на экране то зависала бы, то перепрыгивала, а конец сессии мог сдвинуться на тик.
+  function sync() {
+    remaining.value = Math.max(0, Math.round((endAt - Date.now()) / 1000))
+    if (remaining.value <= 0) {
+      stop()
+      playChime()
+      finishCallback?.()
+    }
+  }
+
   function start(onFinish?: () => void) {
     if (running.value) return
     // если предыдущая сессия уже завершилась (remaining дошёл до 0),
@@ -52,15 +68,10 @@ export function useTimer(initialMinutes = 5) {
     if (remaining.value <= 0) {
       remaining.value = totalSeconds.value
     }
+    finishCallback = onFinish
+    endAt = Date.now() + remaining.value * 1000
     running.value = true
-    intervalId = setInterval(() => {
-      remaining.value--
-      if (remaining.value <= 0) {
-        stop()
-        playChime()
-        onFinish?.()
-      }
-    }, 1000)
+    intervalId = setInterval(sync, 1000)
   }
 
   // Остаток при остановке сохраняется, поэтому следующий start() продолжает с него. Полный возврат делает reset().
@@ -68,6 +79,13 @@ export function useTimer(initialMinutes = 5) {
     running.value = false
     if (intervalId) clearInterval(intervalId)
     intervalId = null
+  }
+
+  // Пауза сначала сверяется с часами: интервал мог притормозить, и сохранять устаревший остаток нельзя.
+  // Если время уже вышло, пауза заканчивает сессию, а не растягивает её.
+  function pause() {
+    if (running.value) sync()
+    stop()
   }
 
   function reset() {
@@ -81,5 +99,5 @@ export function useTimer(initialMinutes = 5) {
     remaining.value = totalSeconds.value
   }
 
-  return { totalSeconds, remaining, running, display, start, pause: stop, stop, reset, setDuration }
+  return { totalSeconds, remaining, running, display, start, pause, stop, reset, setDuration }
 }

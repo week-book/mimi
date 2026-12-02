@@ -207,7 +207,7 @@ describe('useTimer: pause, reset, setDuration', () => {
     expect(onFinish).toHaveBeenCalledTimes(1)
   })
 
-  it('pause и stop ведут себя одинаково (находка из заметок)', () => {
+  it('на ровной секунде pause и stop оставляют одно и то же', () => {
     const a = useTimer(1)
     const b = useTimer(1)
     a.start()
@@ -279,27 +279,23 @@ describe('useTimer: pause, reset, setDuration', () => {
   })
 })
 
-describe('useTimer: время считается по тикам, а не по часам', () => {
-  it('прыжок системных часов без тиков остаток не меняет (находка из заметок, не баг)', () => {
-    // Если WebView притормозит интервалы (свёрнутое приложение), сессия растянется.
-    // Тест фиксирует текущее поведение; на телефоне оно в Спринте 3 работало.
+describe('useTimer: остаток обновляется на тике', () => {
+  it('между тиками значение на экране не меняется само, даже если системные часы прыгнули', () => {
     const t = useTimer(1)
     t.start()
     sec(1)
     vi.setSystemTime(Date.now() + 30_000)
-    expect(t.remaining.value).toBe(59)
+    expect(t.remaining.value).toBe(59) // пересчёт будет на следующем тике (см. «дрейф» ниже)
   })
 })
 
-// Гипотеза из заметок («Исходное состояние», находки Спринта 11): каждый тик вычитает ровно секунду, поэтому,
-// если WebView притормозит интервалы (свёрнутое приложение, сон экрана), сессия растягивается.
+// Гипотеза из заметок («Исходное состояние», находки Спринта 11) подтвердилась: пока каждый тик вычитал ровно секунду,
+// притормозивший интервал (свёрнутое приложение, сон экрана) растягивал сессию. Теперь остаток считается от конечного момента.
 // Тормоза воспроизводим так: системные часы уходят вперёд, а интервал за это время срабатывает один раз.
 describe('useTimer: притормаживание интервалов (дрейф)', () => {
   const T0 = new Date(2026, 2, 10, 9, 0, 0)
-  // Пока в useTimer остаток считается по тикам, эти тесты падают (it.fails). Исправление отсчётом от конечного момента
-  // идёт следующим коммитом и снимает пометку.
 
-  it.fails('запоздавший тик догоняет настоящее время: остаток считается по часам, а не по числу тиков', () => {
+  it('запоздавший тик догоняет настоящее время: остаток считается по часам, а не по числу тиков', () => {
     vi.setSystemTime(T0)
     const t = useTimer(1)
     t.start()
@@ -309,7 +305,7 @@ describe('useTimer: притормаживание интервалов (дре�
     expect(t.remaining.value).toBe(28)
   })
 
-  it.fails('если интервал спал дольше сессии, она заканчивается на первом же тике', () => {
+  it('если интервал спал дольше сессии, она заканчивается на первом же тике', () => {
     vi.setSystemTime(T0)
     const onFinish = vi.fn()
     const t = useTimer(1)
@@ -321,12 +317,97 @@ describe('useTimer: притормаживание интервалов (дре�
     expect(t.running.value).toBe(false)
   })
 
-  it.fails('пауза после «сна» интервала сохраняет настоящий остаток, а не устаревший', () => {
+  it('пауза после «сна» интервала сохраняет настоящий остаток, а не устаревший', () => {
     vi.setSystemTime(T0)
     const t = useTimer(1)
     t.start()
     vi.setSystemTime(T0.getTime() + 20_000) // тиков не было
     t.pause()
     expect(t.remaining.value).toBe(40)
+  })
+
+  it('тик на несколько миллисекунд раньше или позже ровной секунды не создаёт зависаний и скачков', () => {
+    vi.setSystemTime(T0)
+    const early = useTimer(1)
+    early.start()
+    vi.setSystemTime(T0.getTime() - 5) // часы чуть отстали: тик придёт на 5 мс «раньше»
+    sec(1)
+    expect(early.remaining.value).toBe(59)
+    sec(1)
+    expect(early.remaining.value).toBe(58)
+    early.stop()
+
+    vi.setSystemTime(T0)
+    const late = useTimer(1)
+    late.start()
+    vi.setSystemTime(T0.getTime() + 5) // и на 5 мс «позже»
+    sec(1)
+    expect(late.remaining.value).toBe(59)
+    sec(1)
+    expect(late.remaining.value).toBe(58)
+  })
+
+  it('конец сессии при ровных тиках не сдвигается на лишний тик', () => {
+    vi.setSystemTime(T0)
+    const onFinish = vi.fn()
+    const t = useTimer(1)
+    t.start(onFinish)
+    vi.setSystemTime(T0.getTime() - 5)
+    sec(59)
+    expect(onFinish).not.toHaveBeenCalled()
+    sec(1)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+  })
+
+  it('пауза, когда время уже вышло, заканчивает сессию: звонок и onFinish один раз', () => {
+    vi.setSystemTime(T0)
+    const onFinish = vi.fn()
+    const t = useTimer(1)
+    t.start(onFinish)
+    vi.setSystemTime(T0.getTime() + 90_000)
+    t.pause()
+    expect(onFinish).toHaveBeenCalledTimes(1)
+    expect(t.running.value).toBe(false)
+    expect(t.remaining.value).toBe(0)
+    expect(FakeAudioContext.instances[0]!.oscillators).toHaveLength(1)
+  })
+
+  it('pause и stop после конца сессии, а также без запуска, ничего не вызывают повторно', () => {
+    const onFinish = vi.fn()
+    const t = useTimer(1)
+    t.pause()
+    t.start(onFinish)
+    sec(60)
+    t.pause()
+    t.stop()
+    sec(120)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+    expect(FakeAudioContext.instances[0]!.oscillators).toHaveLength(1)
+  })
+
+  it('продолжение после паузы считает от нового конечного момента: время на паузе не вычитается', () => {
+    vi.setSystemTime(T0)
+    const onFinish = vi.fn()
+    const t = useTimer(1)
+    t.start(onFinish)
+    sec(10) // осталось 50
+    t.pause()
+    vi.setSystemTime(Date.now() + 10 * 60_000) // долго стояли на паузе
+    t.start(onFinish)
+    expect(t.remaining.value).toBe(50)
+    sec(49)
+    expect(onFinish).not.toHaveBeenCalled()
+    sec(1)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+  })
+
+  it('onFinish прежней сессии не вызывается в следующей, если там колбэка нет', () => {
+    const first = vi.fn()
+    const t = useTimer(1)
+    t.start(first)
+    sec(60)
+    t.start()
+    sec(60)
+    expect(first).toHaveBeenCalledTimes(1)
   })
 })
