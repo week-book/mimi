@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import type { SleepLeadMinutes, SleepSettings } from '~/types'
+import { clampInt } from '~/utils/number'
 
 const STORAGE_KEY = 'mimi:sleep:v1'
 
@@ -14,12 +15,6 @@ const state = reactive<SleepSettings>({
 })
 
 let loaded = false
-
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(max, Math.max(min, Math.round(value)))
-    : fallback
-}
 
 // Поле за полем, как в useSettings: битая запись не должна ломать экран
 function load() {

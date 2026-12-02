@@ -1,5 +1,6 @@
 import { reactive, computed } from 'vue'
 import type { Alarm, AlarmMelodyId, SnoozeMinutes } from '~/types'
+import { clampInt } from '~/utils/number'
 
 export type AlarmDraft = Omit<Alarm, 'id'>
 
@@ -21,12 +22,6 @@ export const newAlarmDraft = (): AlarmDraft => ({
 // Единый список на всё приложение, как useSettings: экран списка, редактор и «Часы» читают один объект.
 const state = reactive<{ alarms: Alarm[] }>({ alarms: [] })
 let loaded = false
-
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(max, Math.max(min, Math.round(value)))
-    : fallback
-}
 
 // Каждое поле проверяем отдельно: если формат поменяется, битая запись не должна ломать экран.
 function sanitize(raw: unknown): Alarm | null {

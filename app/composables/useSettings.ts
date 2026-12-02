@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import type { BreathCueStyle, BreathPresetId } from '~/types'
+import { clampInt } from '~/utils/number'
 
 export interface BreathSettings {
   preset: BreathPresetId
@@ -47,12 +48,6 @@ const state = reactive<SettingsState>({
 })
 
 let loaded = false
-
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(max, Math.max(min, Math.round(value)))
-    : fallback
-}
 
 function load() {
   if (typeof window === 'undefined') return
