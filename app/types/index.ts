@@ -11,7 +11,7 @@ export type BreathCueStyle = 'off' | 'tone' | 'interval' | 'pulses'
 // 'custom' — «Своё»: значения вдоха/задержки/выдоха выбраны руками
 export type BreathPresetId = '4-4' | '6-6' | '4-7-8' | 'custom'
 
-// ---------- Будильники (Спринт 4) ----------
+// ---------- Будильники ----------
 
 // Мелодия будильника. Пока одна («Утренний колокольчик»), поле нужно, чтобы позже добавить другие
 export type AlarmMelodyId = 'bell'
@@ -31,7 +31,7 @@ export interface Alarm {
   snoozeMinutes: SnoozeMinutes
 }
 
-// ---------- Сон (Спринт 5) ----------
+// ---------- Сон ----------
 
 export type SleepLeadMinutes = 15 | 30 | 45 | 60
 

@@ -1,5 +1,5 @@
 // Напоминание «пора спать»: обычное локальное уведомление Capacitor (не будильник).
-// Как показала проба Спринта 2, расписание у него надёжно, а «Не беспокоить» вечерней подсказке не помеха.
+// Расписание у него надёжно, а «Не беспокоить» вечерней подсказке не помеха.
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { SleepSettings } from '~/types'
