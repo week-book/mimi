@@ -148,6 +148,10 @@ jobs:
           cache: npm
       # Gradle-проект ссылается на node_modules/@capacitor/android
       - run: npm ci
+      # Каталог android/capacitor-cordova-android-plugins в git не лежит (его создаёт Capacitor),
+      # а без него Gradle не читает capacitor.build.gradle. Сайт для JUnit не нужен, хватает update.
+      - name: Сгенерировать файлы Capacitor для Gradle
+        run: npx cap update android
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
