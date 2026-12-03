@@ -138,6 +138,7 @@ jobs:
   # Нативная логика расписания на тех же векторах, что и Vitest (Спринт 13)
   android-unit:
     name: Android, JUnit
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -148,10 +149,14 @@ jobs:
           cache: npm
       # Gradle-проект ссылается на node_modules/@capacitor/android
       - run: npm ci
-      # Каталог android/capacitor-cordova-android-plugins в git не лежит (его создаёт Capacitor),
-      # а без него Gradle не читает capacitor.build.gradle. Сайт для JUnit не нужен, хватает update.
-      - name: Сгенерировать файлы Capacitor для Gradle
-        run: npx cap update android
+      # Часть файлов Android-проекта в git не лежит, их создаёт `cap sync`: android/capacitor-cordova-android-plugins
+      # (без него Gradle не читает capacitor.build.gradle) и app/src/main/assets. Sync требует собранный сайт.
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: .output/public
+      - name: Синхронизировать Android-проект (cap sync)
+        run: npx cap sync android
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
