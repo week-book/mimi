@@ -76,23 +76,26 @@ test.describe('Сценарий «Будильники»', () => {
     await expect(page.getByRole('article')).toContainText('08:29')
   })
 
-  test('барабан закольцован: после 59 минут идёт 00 (нажатия с паузой)', async ({ page }) => {
+  test('барабан закольцован: после 59 минут идёт 00 (быстрые нажатия без пауз)', async ({ page }) => {
     await openNew(page)
     const minutes = page.getByRole('spinbutton', { name: 'Минуты' })
     await minutes.focus()
-    // 30 шагов вниз от 30 минут: круг замыкается. Пауза нужна, см. тест ниже
-    for (let i = 0; i < 30; i++) {
-      await page.keyboard.press('ArrowDown')
-      await page.waitForTimeout(160)
-    }
+    // 30 шагов вниз от 30 минут подряд, не дожидаясь конца плавной прокрутки: круг замыкается.
+    // Ни один шаг не должен теряться, как бы медленно ни рисовались кадры (регрессия: «54 вместо 0» в WebKit на CI)
+    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown')
     await expect(minutes).toHaveAttribute('aria-valuenow', '0', { timeout: 10_000 })
   })
 
   // Прокрутка барабана в настоящем браузере: Спринт 12 оставил её сюда (в happy-dom прокрутки нет).
   // Строка барабана 56 px; scroll-snap должен остановить её ровно по центру.
   const ROW = 56
+  // page.mouse.wheel Playwright не умеет в мобильном WebKit («Mouse wheel is not supported in mobile WebKit»).
+  // Колесо у iPhone/iPad и не бывает: проверяется оно в Chromium и на десктопе
+  const noWheel = (browserName: string, isMobile: boolean | undefined) =>
+    [browserName === 'webkit' && !!isMobile, 'колесо мыши в мобильном WebKit недоступно в Playwright'] as const
 
-  test('барабан: колесо мыши крутит на целые строки, значение и прокрутка согласованы', async ({ page }) => {
+  test('барабан: колесо мыши крутит на целые строки, значение и прокрутка согласованы', async ({ page, browserName, isMobile }) => {
+    test.skip(...noWheel(browserName, isMobile))
     await openNew(page)
     const hours = page.getByRole('spinbutton', { name: 'Часы' })
     const box = (await hours.boundingBox())!
@@ -107,7 +110,8 @@ test.describe('Сценарий «Будильники»', () => {
     await expect.poll(() => hours.evaluate((el) => el.scrollTop % 56)).toBe(0)
   })
 
-  test('барабан: длинная прокрутка замыкается в круг (30 + 40 минут = 10)', async ({ page }) => {
+  test('барабан: длинная прокрутка замыкается в круг (30 + 40 минут = 10)', async ({ page, browserName, isMobile }) => {
+    test.skip(...noWheel(browserName, isMobile))
     await openNew(page)
     const minutes = page.getByRole('spinbutton', { name: 'Минуты' })
     const box = (await minutes.boundingBox())!
@@ -146,11 +150,10 @@ test.describe('Сценарий «Будильники»', () => {
     await expect.poll(() => hours.evaluate((el) => el.scrollTop % 56)).toBe(0)
   })
 
-  // ИЗВЕСТНЫЙ БАГ (находка Спринта 14): нажатия стрелок чаще, чем раз в ~150 мс, теряют шаги:
-  // jumpTo ставит centerIdx, но onScroll (через rAF) тут же перезаписывает его промежуточным
-  // положением плавной прокрутки. Тест помечен `fail`: когда баг починят (Спринт 15), он
-  // начнёт «проходить», Playwright сообщит об этом, и пометку надо снять.
-  test.fail('барабан: быстрые нажатия стрелок не теряют шаги', async ({ page }) => {
+  // Бывший известный баг (находка Спринта 14, починен в Спринте 15): нажатия стрелок чаще, чем раз в ~150 мс,
+  // теряли шаги. Причина: jumpTo ставил centerIdx, а onScroll и settle тут же перезаписывали его промежуточным
+  // положением плавной прокрутки. Теперь следующий шаг считается от цели (pendingIdx в TimeWheel.vue).
+  test('барабан: быстрые нажатия стрелок не теряют шаги', async ({ page }) => {
     await openNew(page)
     const minutes = page.getByRole('spinbutton', { name: 'Минуты' })
     await minutes.focus()

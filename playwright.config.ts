@@ -8,12 +8,18 @@ import { defineConfig, devices } from '@playwright/test'
  *  - MIMI_CHROMIUM: путь к своему Chromium (если `npx playwright install` недоступен).
  *  - MIMI_WEBKIT=1: iPhone 14 и iPad Pro 11 идут в настоящем WebKit (нужен `npx playwright install webkit`).
  *    Без этого они идут в Chromium с экраном и user agent устройства: размеры те же, движок другой.
+ *    В этом режиме проекты называются `iphone-14-webkit` и `ipad-pro-11-webkit`: имя проекта входит в путь
+ *    к эталонным скриншотам, и снимки WebKit не должны смешиваться со снимками Chromium.
+ *  - MIMI_E2E_SCOPE: `functional` (всё, кроме скриншотов) или `visual` (только скриншоты). По умолчанию всё.
+ *    CI делит прогон на эти части, чтобы расхождение в картинках не прятало функциональные ошибки.
  *  - MIMI_E2E_PORT: порт раздачи сборки (по умолчанию 4173).
  *  - Пояс и язык фиксируются: время в тестах задаёт page.clock, а пояс нужен для «Сегодня/Завтра».
  */
 const port = Number(process.env.MIMI_E2E_PORT ?? 4173)
 const executablePath = process.env.MIMI_CHROMIUM || undefined
 const webkit = process.env.MIMI_WEBKIT === '1'
+const scope = process.env.MIMI_E2E_SCOPE
+const suffix = webkit ? '-webkit' : ''
 
 const chromiumLaunch = {
   executablePath,
@@ -32,7 +38,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]],
+  // в CI добавляется reporter github: упавшие тесты видны аннотациями прямо в пулреквесте
+  reporter: [
+    ...(process.env.CI ? ([['github']] as const) : []),
+    ['list'],
+    ['html', { open: 'never', outputFolder: 'e2e/.report' }],
+  ],
+  testIgnore: scope === 'functional' ? /visual\.spec\.ts/ : undefined,
+  testMatch: scope === 'visual' ? /visual\.spec\.ts/ : undefined,
   timeout: 30_000,
   expect: {
     timeout: 5_000,
@@ -58,11 +71,11 @@ export default defineConfig({
   projects: [
     { name: 'pixel-7', use: { ...inChromium('Pixel 7') } },
     {
-      name: 'iphone-14',
+      name: `iphone-14${suffix}`,
       use: webkit ? { ...devices['iPhone 14'] } : { ...inChromium('iPhone 14') },
     },
     {
-      name: 'ipad-pro-11',
+      name: `ipad-pro-11${suffix}`,
       use: webkit ? { ...devices['iPad Pro 11'] } : { ...inChromium('iPad Pro 11') },
     },
     {

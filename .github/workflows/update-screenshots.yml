@@ -1,0 +1,53 @@
+# Обновляет эталонные скриншоты (e2e/__screenshots__) в том же окружении, где их сравнивает CI.
+# Запускать вручную: Actions → «Обновить эталонные скриншоты» → Run workflow, выбрав СВОЮ ветку
+# (не dev: в защищённую ветку этот workflow пушить не может). Нужно:
+#  - после намеренной смены дизайна;
+#  - один раз, чтобы заменить эталоны, снятые на локальной машине, эталонами окружения CI.
+# Коммит от имени GITHUB_TOKEN сам CI не запускает: после него перезапусти проверки пулреквеста
+# (Re-run all jobs) или запушь любой коммит.
+name: Обновить эталонные скриншоты
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    name: Снять эталоны в Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: ${{ github.ref_name != 'dev' && github.ref_name != 'main' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run generate
+      - run: npx playwright install --with-deps chromium
+      - name: Обновить изменившиеся эталоны
+        run: npx playwright test --update-snapshots
+        env:
+          MIMI_E2E_SCOPE: visual
+      - name: Закоммитить изменения
+        run: |
+          if [ -z "$(git status --porcelain e2e/__screenshots__)" ]; then
+            echo "Эталоны уже совпадают, коммитить нечего"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add e2e/__screenshots__
+          git commit -m "test(e2e): эталонные скриншоты обновлены в окружении CI"
+          git push
+      - name: Эталоны как артефакт (на случай, если пуш не удался)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: e2e/__screenshots__
+          retention-days: 14
+          if-no-files-found: ignore
