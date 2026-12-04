@@ -16,13 +16,32 @@ const el = ref<HTMLElement | null>(null)
 const centerIdx = ref(0)
 let raf = 0
 let settleTimer: ReturnType<typeof setTimeout> | undefined
+// Строка, к которой барабан едет сам (стрелки, щелчок по строке). Пока плавная прокрутка не доехала,
+// scrollTop и события прокрутки показывают промежуточные строки. Если считать следующее нажатие от них,
+// шаги теряются, и тем чаще, чем медленнее кадры (слабый телефон, WebKit, загруженный CI).
+// Поэтому следующий шаг считается от цели, а settle() ждёт, пока прокрутка до неё дойдёт.
+let pendingIdx: number | null = null
+let settleWaits = 0
+const MAX_SETTLE_WAITS = 40 // 40 × 60 мс: страховка, если прокрутку что-то прервало
 
 const items = computed(() => Array.from({ length: props.max * CYCLES }, (_, i) => i % props.max))
 const valueAt = (idx: number) => ((idx % props.max) + props.max) % props.max
 
 function jumpTo(idx: number, smooth: boolean) {
+  pendingIdx = smooth ? idx : null
+  settleWaits = 0
   el.value?.scrollTo({ top: (idx - 1) * ITEM, behavior: smooth ? 'smooth' : 'instant' })
   centerIdx.value = idx
+  // события прокрутки могут не прийти (уже стоим на этой строке, кадры встали): settle должен сработать в любом случае
+  if (smooth) {
+    clearTimeout(settleTimer)
+    settleTimer = setTimeout(settle, 140)
+  }
+}
+
+// пользователь взял барабан сам (колесо, палец): прежняя цель устарела
+function cancelGlide() {
+  pendingIdx = null
 }
 
 // ближайшая к текущему положению строка с нужным значением
@@ -36,6 +55,14 @@ function nearestIndex(value: number) {
 function settle() {
   const node = el.value
   if (!node) return
+  if (pendingIdx !== null) {
+    const arrived = Math.abs(node.scrollTop - (pendingIdx - 1) * ITEM) <= 1
+    if (!arrived && settleWaits++ < MAX_SETTLE_WAITS) {
+      settleTimer = setTimeout(settle, 60) // ещё едем: промежуточную строку не фиксируем
+      return
+    }
+    pendingIdx = null
+  }
   let idx = Math.round(node.scrollTop / ITEM) + 1
   const cycle = Math.floor(idx / props.max)
   if (cycle < 1 || cycle > CYCLES - 2) {
@@ -51,7 +78,8 @@ function onScroll() {
   if (!raf) {
     raf = requestAnimationFrame(() => {
       raf = 0
-      if (el.value) centerIdx.value = Math.round(el.value.scrollTop / ITEM) + 1
+      // пока едем к цели, подсвеченной остаётся цель, а не промежуточная строка
+      if (el.value && pendingIdx === null) centerIdx.value = Math.round(el.value.scrollTop / ITEM) + 1
     })
   }
   clearTimeout(settleTimer)
@@ -61,7 +89,7 @@ function onScroll() {
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
   e.preventDefault()
-  jumpTo(centerIdx.value + (e.key === 'ArrowDown' ? 1 : -1), true)
+  jumpTo((pendingIdx ?? centerIdx.value) + (e.key === 'ArrowDown' ? 1 : -1), true)
 }
 
 onMounted(() => {
@@ -92,6 +120,8 @@ watch(model, (v) => {
       :aria-valuenow="model"
       :aria-valuetext="pad2(model)"
       @scroll.passive="onScroll"
+      @wheel.passive="cancelGlide"
+      @touchstart.passive="cancelGlide"
       @keydown="onKey"
     >
       <div
