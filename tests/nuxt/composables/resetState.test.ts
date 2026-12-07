@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeStorage, type FakeStorage } from '../helpers/fakeStorage'
 import { newAlarmDraft, rawAlarms, resetAlarms, useAlarms } from '~/composables/useAlarms'
 import { resetSettings, useSettings } from '~/composables/useSettings'
-import { resetSleep, useSleep } from '~/composables/useSleep'
 
 // Функции сброса нужны тестам, которые не хотят каждый раз делать vi.resetModules() и динамический import:
 // модульное состояние (`state`, `loaded`) возвращается к исходному, хранилище читается заново.
@@ -14,7 +13,6 @@ beforeEach(() => {
   ls = installFakeStorage()
   resetAlarms()
   resetSettings()
-  resetSleep()
 })
 
 afterEach(() => {
@@ -105,37 +103,5 @@ describe('resetSettings', () => {
     ls.clear()
     resetSettings()
     expect(useSettings().settings.breath).toEqual({ preset: '4-4', inhale: 4, hold: 0, exhale: 4 })
-  })
-})
-
-describe('resetSleep', () => {
-  it('возвращает значения из макета', () => {
-    const { sleep, update } = useSleep()
-    update({ bedHour: 1, bedMinute: 5, wakeHour: 9, wakeMinute: 45, reminderOn: false, leadMinutes: 60 })
-    ls.clear()
-    resetSleep()
-    expect({ ...sleep }).toEqual({
-      bedHour: 22,
-      bedMinute: 30,
-      wakeHour: 7,
-      wakeMinute: 30,
-      reminderOn: true,
-      leadMinutes: 30,
-    })
-  })
-
-  it('следующий useSleep() читает хранилище заново', () => {
-    useSleep().update({ bedHour: 23 })
-    resetSleep()
-    expect(useSleep().sleep.bedHour).toBe(23)
-  })
-
-  it('тот же объект: уже взятые ссылки видят сброс', () => {
-    const { sleep, update } = useSleep()
-    update({ reminderOn: false })
-    ls.clear()
-    resetSleep()
-    expect(useSleep().sleep).toBe(sleep)
-    expect(sleep.reminderOn).toBe(true)
   })
 })

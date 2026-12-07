@@ -19,14 +19,14 @@ const active = (w: Wrapper) =>
     .map((a) => a.text())
 
 describe('BottomNav: ссылки', () => {
-  it('четыре ссылки в порядке Часы, Будильник, Покой, Сон', async () => {
+  it('три ссылки в порядке Часы, Будильник, Покой', async () => {
     const w = mountWithRouter(BottomNav)
-    expect(links(w).map((a) => a.text())).toEqual(['Часы', 'Будильник', 'Покой', 'Сон'])
+    expect(links(w).map((a) => a.text())).toEqual(['Часы', 'Будильник', 'Покой'])
   })
 
-  it('ведут на /, /alarm, /calm, /sleep', async () => {
+  it('ведут на /, /alarm, /calm', async () => {
     const w = mountWithRouter(BottomNav)
-    expect(links(w).map((a) => a.attributes('href'))).toEqual(['/', '/alarm', '/calm', '/sleep'])
+    expect(links(w).map((a) => a.attributes('href'))).toEqual(['/', '/alarm', '/calm'])
   })
 
   it('это nav с подписью, у каждой ссылки есть иконка, скрытая от скринридера', async () => {
@@ -54,22 +54,19 @@ describe('BottomNav: активная вкладка', () => {
     expect(active(w)).toEqual(['Будильник'])
   })
 
-  it('на /calm и /sleep активны «Покой» и «Сон»', async () => {
+  it('на /calm активен «Покой»', async () => {
     await useRouter().push('/calm')
     const calm = mountWithRouter(BottomNav)
     expect(active(calm)).toEqual(['Покой'])
-    await useRouter().push('/sleep')
-    const sleep = mountWithRouter(BottomNav)
-    expect(active(sleep)).toEqual(['Сон'])
   })
 
   it('при переходе подсветка переезжает на новую вкладку', async () => {
     await useRouter().push('/')
     const w = mountWithRouter(BottomNav)
     expect(active(w)).toEqual(['Часы'])
-    await useRouter().push('/sleep')
+    await useRouter().push('/calm')
     await w.vm.$nextTick()
-    expect(active(w)).toEqual(['Сон'])
+    expect(active(w)).toEqual(['Покой'])
   })
 
   // Активность считается «точно» (router-link-exact-active): на вложенных страницах вроде /alarm/3 вкладка
@@ -79,31 +76,6 @@ describe('BottomNav: активная вкладка', () => {
     await useRouter().push('/alarm/3')
     const w = mountWithRouter(BottomNav)
     expect(active(w)).toEqual([])
-  })
-})
-
-describe('BottomNav: режим night', () => {
-  it('по умолчанию обычная панель', async () => {
-    const w = mountWithRouter(BottomNav)
-    expect(w.classes()).not.toContain('nav--night')
-  })
-
-  it('night = true добавляет класс ночной панели', async () => {
-    const w = mountWithRouter(BottomNav, { night: true })
-    expect(w.classes()).toContain('nav--night')
-  })
-
-  it('night можно переключить на лету', async () => {
-    const w = mountWithRouter(BottomNav, { night: false })
-    await w.setProps({ night: true })
-    expect(w.classes()).toContain('nav--night')
-    await w.setProps({ night: false })
-    expect(w.classes()).not.toContain('nav--night')
-  })
-
-  it('night не меняет набор ссылок', async () => {
-    const w = mountWithRouter(BottomNav, { night: true })
-    expect(links(w).map((a) => a.text())).toEqual(['Часы', 'Будильник', 'Покой', 'Сон'])
   })
 })
 

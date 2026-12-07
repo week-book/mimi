@@ -117,7 +117,7 @@ test.describe('prefers-reduced-motion', () => {
     expect(await page.evaluate(infinite)).toBeGreaterThan(0)
   })
 
-  for (const screen of ['home', 'alarms', 'calm', 'sleep', 'session', 'ring'] as const) {
+  for (const screen of ['home', 'alarms', 'calm', 'session', 'ring'] as const) {
     test(`«${screen}»: бесконечных анимаций нет`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await gotoScreen(page, screen)

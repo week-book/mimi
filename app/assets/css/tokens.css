@@ -21,11 +21,8 @@
   --c-pink-soft: #ffb3c6;  /* щёчки, сердечки */
   --c-pink-light: #ffc2d4; /* внутренность ушек */
   --c-pink-pale: #ffd9e5;  /* активная вкладка, чипы */
-  --c-pink-blob: #ffc9da;  /* размытые пятна фона */
 
   /* Сиреневые и тёплые */
-  --c-lilac: #e4d2ff;      /* размытое пятно */
-  --c-lilac-star: #c9a8f0; /* звёздочка */
   --c-glow: #fff3c9;       /* тёплое «солнечное» свечение */
 
   /* Поверхности */
@@ -38,16 +35,7 @@
   /* Градиенты фона экранов */
   --bg-day: linear-gradient(180deg, #ffe9f0 0%, #f3e8ff 100%);
   --bg-calm: linear-gradient(180deg, #fff1e6 0%, #ffe0eb 100%);
-  --bg-night: linear-gradient(180deg, #3b2f66 0%, #1f1840 100%);
   --bg-ring: linear-gradient(180deg, #ffe3c9 0%, #ffb9d0 52%, #e4c8ff 100%); /* экран звонка */
-
-  /* Ночная палитра (экран «Сон») */
-  --c-night-fur: #f6eeff;
-  --c-night-ear: #e3c8f5;
-  --c-night-text: #b9aee0;
-  --c-night-text-soft: #cfc2ee;
-  --c-night-pink: #ffd3e1;
-  --c-night-star: #ffe9a8;
 
   /* Скругления */
   --r-card: 26px;

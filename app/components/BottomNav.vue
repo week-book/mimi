@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// night: тёмная панель на экране «Сон»
-defineProps<{ night?: boolean }>()
 const sounds = useUiSounds()
 
 // Иконки из макета (обводка 1.8)
@@ -12,12 +10,11 @@ const items = [
     label: 'Покой',
     paths: ['M12 19c-4 0-7-3-7-7 3 0 5 1 7 3 2-2 4-3 7-3 0 4-3 7-7 7zM12 15c-2-2-2-6 0-9 2 3 2 7 0 9z'],
   },
-  { to: '/sleep', label: 'Сон', paths: ['M18 14.5A7 7 0 0 1 9.5 6 7 7 0 1 0 18 14.5z'] },
 ]
 </script>
 
 <template>
-  <nav class="nav" :class="{ 'nav--night': night }" aria-label="Основная навигация">
+  <nav class="nav" aria-label="Основная навигация">
     <NuxtLink v-for="it in items" :key="it.to" :to="it.to" class="nav__item" @click="sounds.tap()">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="nav__icon">
         <path v-for="p in it.paths" :key="p" :d="p" />
@@ -61,12 +58,6 @@ const items = [
 .nav__item.router-link-exact-active {
   background: var(--c-pink-pale);
   color: var(--c-primary);
-}
-.nav--night { background: rgba(255, 255, 255, 0.08); }
-.nav--night .nav__item { color: var(--c-night-text); }
-.nav--night .nav__item.router-link-exact-active {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--c-night-pink);
 }
 .nav__item:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 .nav__icon {

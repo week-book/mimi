@@ -8,7 +8,7 @@ import { test, expect, gotoScreen, settle, type ScreenName } from './helpers/fix
  * Обновить эталоны после намеренной смены дизайна: npm run e2e:update
  */
 
-const SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'calm', 'sleep', 'session', 'ring']
+const SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'calm', 'session', 'ring']
 
 for (const screen of SCREENS) {
   test(`выглядит как раньше: ${screen}`, async ({ page }) => {

@@ -2,15 +2,13 @@
 const now = useNow()
 const hello = computed(() => (now.value ? greetingFor(now.value) : null))
 
-// Ближайший включённый будильник и время отбоя из настроек «Сна».
+// Ближайший включённый будильник.
 const { alarms } = useAlarms()
 const nextWhen = computed(() => {
   if (!now.value) return '\u00a0'
   const next = findNext(alarms.value, now.value)
   return next ? formatWhen(next.at, now.value) : 'Пока не заведён'
 })
-const { sleep } = useSleep()
-const bedtime = computed(() => `Ложись в ${bedTimeText(sleep)}`)
 </script>
 
 <template>
@@ -36,7 +34,6 @@ const bedtime = computed(() => `Ложись в ${bedTimeText(sleep)}`)
         <div class="next__label">Следующий будильник</div>
         <div class="next__when">{{ nextWhen }}</div>
       </div>
-      <div class="next__chip">{{ bedtime }}</div>
     </section>
   </main>
 </template>
@@ -86,13 +83,4 @@ const bedtime = computed(() => `Ложись в ${bedTimeText(sleep)}`)
 }
 .next__label { font-size: 13px; font-weight: var(--fw-bold); color: var(--c-muted); }
 .next__when { font-size: 22px; font-weight: var(--fw-black); color: var(--c-primary); }
-.next__chip {
-  flex: none;
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--c-primary);
-  background: var(--c-pink-pale);
-  border-radius: var(--r-chip);
-}
 </style>

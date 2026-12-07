@@ -5,7 +5,6 @@
  * Использование:
  *   <Mimi />                         открытые глаза, 130px, покачивается
  *   <Mimi eyes="closed" :size="64" />
- *   <Mimi night :bob="false" />      ночная шёрстка (экран «Сон»)
  *   <Mimi alive />                   настроение по времени суток + реагирует на нажатия
  *   <Mimi mood="yawny" />            настроение задано руками
  *
@@ -18,12 +17,11 @@ const props = withDefaults(
   defineProps<{
     eyes?: 'open' | 'closed'
     size?: number | string // число = px, строка = любая CSS-единица
-    night?: boolean
     bob?: boolean
     mood?: MimiMood | null
     alive?: boolean // true: настроение берётся из времени суток, нажатия вызывают реакции
   }>(),
-  { eyes: 'open', size: 130, night: false, bob: true, mood: null, alive: false },
+  { eyes: 'open', size: 130, bob: true, mood: null, alive: false },
 )
 
 const dimension = computed(() =>
@@ -113,7 +111,6 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
       class="mimi"
       :class="[
         {
-          'mimi--night': night,
           'anim-bob': bob && currentMood !== 'asleep',
           'mimi--slow': currentMood === 'sleepy' || currentMood === 'yawny',
           'mimi--hop': currentMood === 'lively' && bob,
@@ -185,10 +182,6 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
   --mimi-ear: var(--c-pink-light);
   display: block;
   flex: none;
-}
-.mimi--night {
-  --mimi-fur: var(--c-night-fur);
-  --mimi-ear: var(--c-night-ear);
 }
 
 .mimi__fur { fill: var(--mimi-fur); }
