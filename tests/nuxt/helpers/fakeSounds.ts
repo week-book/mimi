@@ -13,6 +13,8 @@ export function makeFakeSounds() {
     enabled: { value: true },
     tap: vi.fn(),
     tick: vi.fn(),
+    select: vi.fn(),
+    success: vi.fn(),
     toggle: vi.fn(),
     giggle: vi.fn(),
     yawn: vi.fn(),

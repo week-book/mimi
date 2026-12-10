@@ -78,6 +78,27 @@ button {
   color: inherit;
 }
 
+/* ---------- Вид нажатия (макет «Система отклика») ---------- */
+
+/* Свойство scale, а не transform: не спорит с положением и анимациями элемента.
+   Свой масштаб элемент задаёт через --press-scale. */
+button:not(:disabled):active,
+a[href]:active {
+  scale: var(--press-scale, 0.97);
+  filter: brightness(0.92);
+}
+input[type='range']:not(:disabled):active { filter: brightness(0.92); }
+
+/* вместо сжатия: цвет и контур */
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active,
+  a[href]:active {
+    scale: 1;
+    outline: 2px solid var(--c-accent);
+    outline-offset: 1px;
+  }
+}
+
 /* ---------- Анимации из макета ---------- */
 
 @keyframes bob {

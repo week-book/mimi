@@ -156,6 +156,5 @@ async function testRing() {
   transition: transform 0.1s;
 }
 .fab svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
-.fab:active { transform: scale(0.94); }
 .fab:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 </style>

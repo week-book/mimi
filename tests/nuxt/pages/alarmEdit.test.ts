@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   melody: { stop: vi.fn(), toggle: vi.fn(), start: vi.fn() },
 }))
 const playing = ref(false)
+const sounds = await vi.hoisted(async () => (await import('../helpers/fakeSounds')).makeFakeSounds())
+mockNuxtImport('useUiSounds', () => () => sounds)
 mockNuxtImport('navigateTo', () => h.navigate)
 mockNuxtImport('ensureAlarmPermissions', () => h.permissions)
 mockNuxtImport('useAlarmMelody', () => () => ({ ...h.melody, playing }))
@@ -85,6 +87,18 @@ describe('правка будильника: новый', () => {
     expect(h.melody.stop).toHaveBeenCalled()
     expect(h.permissions).toHaveBeenCalledTimes(1)
     expect(h.router.replace).toHaveBeenCalledWith('/alarm')
+  })
+
+  it('«Сохранить»: один звук success, без tap', async () => {
+    const w = await open()
+    document.body.appendChild(w.element) // клик должен дойти до слушателя отклика на document
+    sounds.success.mockClear()
+    sounds.tap.mockClear()
+    await btn(w, 'Сохранить')!.trigger('click')
+    await flush()
+    expect(sounds.success).toHaveBeenCalledTimes(1)
+    expect(sounds.tap).not.toHaveBeenCalled()
+    w.element.remove()
   })
 
   it('если есть куда вернуться, уходит назад по истории, а не заменяет страницу', async () => {

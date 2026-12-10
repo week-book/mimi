@@ -159,7 +159,6 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
   box-shadow: 0 6px 18px rgba(138, 48, 85, 0.12);
   cursor: pointer;
 }
-.ring__wake:active, .ring__more:active { transform: scale(0.98); }
 .ring__wake:focus-visible, .ring__more:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {

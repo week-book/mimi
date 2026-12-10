@@ -445,6 +445,36 @@ describe('useUiSounds', () => {
     expect(ctxs()[0]!.resume).toHaveBeenCalledTimes(1)
   })
 
+  it('tick не чаще раза в 60 мс', async () => {
+    const s = await freshUiSounds()
+    s.tick()
+    s.tick()
+    await vi.advanceTimersByTimeAsync(59)
+    s.tick()
+    expect(oscCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    s.tick()
+    expect(oscCount()).toBe(2)
+  })
+
+  it('select: один звук, success: два; контекст тот же', async () => {
+    const s = await freshUiSounds()
+    s.select()
+    expect(oscCount()).toBe(1)
+    s.success()
+    expect(oscCount()).toBe(3)
+    expect(ctxs()).toHaveLength(1)
+  })
+
+  it('выключены: tick, select и success молчат', async () => {
+    ls.seed('mimi:uisounds:v1', 'off')
+    const s = await freshUiSounds()
+    s.tick()
+    s.select()
+    s.success()
+    expect(ctxs()).toHaveLength(0)
+  })
+
   it('без Web Audio не падает', async () => {
     vi.stubGlobal('AudioContext', undefined)
     const s = await freshUiSounds()

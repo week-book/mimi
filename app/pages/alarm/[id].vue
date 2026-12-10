@@ -63,7 +63,7 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
       {{ confirmDelete ? 'Точно удалить?' : 'Удалить будильник' }}
     </button>
 
-    <button type="button" class="save" @click="save">Сохранить</button>
+    <button type="button" class="save" data-feedback="none" @click="save">Сохранить</button>
   </main>
 </template>
 
@@ -173,7 +173,6 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
   cursor: pointer;
   transition: transform 0.1s;
 }
-.save:active { transform: scale(0.98); }
 .save:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 .edit__cancel:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; border-radius: 12px; }
 </style>

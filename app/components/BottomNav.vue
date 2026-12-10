@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const sounds = useUiSounds()
+const feedback = useFeedback()
 const route = useRoute()
 const router = useRouter()
 
@@ -18,10 +18,7 @@ const items = [
 // Ссылки с replace: смена вкладок не копится в истории (карта навигации в макете).
 // Скольжение по панели: подсветка идёт за пальцем, переход при отпускании
 const { slide, down, click } = useNavSlide({
-  onStep: () => {
-    sounds.tick()
-    vibrate(5)
-  },
+  onStep: feedback.tabSlide,
   onPick: (i) => {
     const to = items[i]?.to
     if (to && to !== route.path) void router.replace(to)
@@ -52,7 +49,8 @@ const { slide, down, click } = useNavSlide({
       draggable="false"
       class="nav__item"
       :class="{ 'nav__item--over': slide?.over === i }"
-      @click="sounds.tap()"
+      data-feedback="none"
+      @click="feedback.tabPress()"
     >
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="nav__icon">
         <path v-for="p in it.paths" :key="p" :d="p" />
@@ -125,6 +123,9 @@ const { slide, down, click } = useNavSlide({
   color: var(--c-primary);
   box-shadow: none;
 }
+/* вкладка вдавливается; во время скольжения нажатой осталась бы исходная, поэтому там не показываем */
+.nav__item:active { box-shadow: inset 0 3px 8px rgba(138, 48, 85, 0.2); }
+.nav--sliding .nav__item:active { scale: 1; filter: none; outline: none; }
 .nav__item:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 .nav__icon {
   fill: none;

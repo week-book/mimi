@@ -110,6 +110,5 @@ const { ambientOn, volume, begin } = useCalmAmbient()
   cursor: pointer;
   transition: transform 0.1s;
 }
-.calm__start:active { transform: scale(0.98); }
 .calm__start:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 </style>

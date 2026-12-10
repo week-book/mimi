@@ -14,6 +14,7 @@ function change(delta: number) {
     <div class="stepper__controls">
       <button
         type="button"
+        data-feedback="stepper"
         class="stepper__btn"
         :aria-label="`${label}: меньше`"
         :disabled="model <= min"
@@ -24,6 +25,7 @@ function change(delta: number) {
       <span class="stepper__value" aria-live="polite">{{ model }} <small>сек</small></span>
       <button
         type="button"
+        data-feedback="stepper"
         class="stepper__btn"
         :aria-label="`${label}: больше`"
         :disabled="model >= max"
@@ -51,7 +53,7 @@ function change(delta: number) {
   color: var(--c-primary);
   cursor: pointer;
 }
-.stepper__btn:active:not(:disabled) { transform: scale(0.92); }
+.stepper__btn { --press-scale: 0.92; }
 .stepper__btn:disabled { opacity: 0.4; cursor: default; }
 .stepper__btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 .stepper__value {

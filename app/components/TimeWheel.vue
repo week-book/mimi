@@ -12,6 +12,7 @@ const model = defineModel<number>({ required: true })
 const ITEM = 56 // высота строки, px; видно три строки
 const CYCLES = 5
 
+const feedback = useFeedback()
 const el = ref<HTMLElement | null>(null)
 const centerIdx = ref(0)
 let raf = 0
@@ -27,11 +28,18 @@ const MAX_SETTLE_WAITS = 40 // 40 × 60 мс: страховка, если пр�
 const items = computed(() => Array.from({ length: props.max * CYCLES }, (_, i) => i % props.max))
 const valueAt = (idx: number) => ((idx % props.max) + props.max) % props.max
 
+// Шаг, сделанный человеком: в центре другая цифра. Программные перестановки сюда не заходят.
+function stepTo(idx: number) {
+  if (valueAt(idx) !== valueAt(centerIdx.value)) feedback.wheel()
+  centerIdx.value = idx
+}
+
 function jumpTo(idx: number, smooth: boolean) {
   pendingIdx = smooth ? idx : null
   settleWaits = 0
   el.value?.scrollTo({ top: (idx - 1) * ITEM, behavior: smooth ? 'smooth' : 'instant' })
-  centerIdx.value = idx
+  if (smooth) stepTo(idx)
+  else centerIdx.value = idx
   // события прокрутки могут не прийти (уже стоим на этой строке, кадры встали): settle должен сработать в любом случае
   if (smooth) {
     clearTimeout(settleTimer)
@@ -64,6 +72,7 @@ function settle() {
     pendingIdx = null
   }
   let idx = Math.round(node.scrollTop / ITEM) + 1
+  stepTo(idx) // до возврата в средний круг: тот молчит
   const cycle = Math.floor(idx / props.max)
   if (cycle < 1 || cycle > CYCLES - 2) {
     idx = Math.floor(CYCLES / 2) * props.max + valueAt(idx)
@@ -79,7 +88,7 @@ function onScroll() {
     raf = requestAnimationFrame(() => {
       raf = 0
       // пока едем к цели, подсвеченной остаётся цель, а не промежуточная строка
-      if (el.value && pendingIdx === null) centerIdx.value = Math.round(el.value.scrollTop / ITEM) + 1
+      if (el.value && pendingIdx === null) stepTo(Math.round(el.value.scrollTop / ITEM) + 1)
     })
   }
   clearTimeout(settleTimer)
@@ -175,5 +184,12 @@ watch(model, (v) => {
   user-select: none;
   transition: color 0.12s, font-size 0.12s;
 }
+/* пока барабан держат, соседние цифры темнее; цифра в центре «щёлкает» */
+.wheel__list:active .wheel__item:not(.wheel__item--on) { color: #9a8aa8; }
 .wheel__item--on { font-size: 48px; font-weight: var(--fw-black); color: var(--c-primary); }
+.wheel__item--on { animation: wheel-click 0.1s ease-out; }
+@keyframes wheel-click { from { scale: 0.92; } }
+@media (prefers-reduced-motion: reduce) {
+  .wheel__item--on { animation: none; }
+}
 </style>

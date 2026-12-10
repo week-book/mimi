@@ -189,7 +189,6 @@ watch(confirming, async (open) => {
   cursor: pointer;
   transition: transform 0.1s;
 }
-.btn:active { transform: scale(0.98); }
 .btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 .btn--primary { flex: 1; background: var(--c-accent); color: #fff; box-shadow: var(--shadow-button); }
 .btn--light { flex: none; padding: 0 26px; background: var(--c-card); color: var(--c-primary); }
@@ -224,7 +223,6 @@ watch(confirming, async (open) => {
   cursor: pointer;
   transition: transform 0.1s;
 }
-.confirm__btn:active { transform: scale(0.98); }
 .confirm__btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 .confirm__btn--primary { background: var(--c-accent); color: #fff; box-shadow: var(--shadow-button); }
 .confirm__btn--light { background: var(--c-card-tint); color: var(--c-primary); }

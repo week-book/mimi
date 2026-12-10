@@ -3,6 +3,7 @@ import type { SnoozeMinutes } from '~/types'
 // Экран создания и правки будильника: /alarm/new — создание, /alarm/<id> — редактирование.
 // Здесь черновик, сохранение, удаление в два нажатия и выход с экрана. Вызывать из setup страницы.
 export function useAlarmEditor() {
+  const feedback = useFeedback()
   const router = useRouter()
   const { get, add, update, remove } = useAlarms()
   const melody = useAlarmMelody()
@@ -35,6 +36,7 @@ export function useAlarmEditor() {
     draft.enabled = true // сохранённый будильник всегда включён
     if (editingId === null) add(draft)
     else update(editingId, draft)
+    feedback.success()
     await ensureAlarmPermissions()
     goBack()
   }

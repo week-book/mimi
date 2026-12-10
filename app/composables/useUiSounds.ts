@@ -1,8 +1,11 @@
 import { ref, watch } from 'vue'
 
-// Пара мягких звуков интерфейса. Один AudioContext на всё приложение
+// Мягкие звуки интерфейса. Один AudioContext на всё приложение
 // (та же причина, что у useMeditationAudio). Звуки тихие и короткие.
 const KEY = 'mimi:uisounds:v1'
+/** Чаще тик не играет: быстрая прокрутка барабана иначе трещит (таблица отклика) */
+export const TICK_GAP_MS = 60
+let lastTick = -Infinity
 const enabled = ref(true)
 let loaded = false
 let ctx: AudioContext | null = null
@@ -65,8 +68,24 @@ export function useUiSounds() {
     enabled,
     /** лёгкое касание кнопки или вкладки */
     tap: () => play(() => blip(880, 0, 0.09, 0.05)),
-    /** сухой короткий тик: вкладка сменилась под пальцем */
-    tick: () => play(() => blip(1320, 0, 0.035, 0.035)),
+    /** сухой короткий тик: шаг барабана, вкладка сменилась под пальцем */
+    tick: () =>
+      play(() => {
+        const now = Date.now()
+        // since < 0: часы перевели назад, тик не должен замолчать
+        const since = now - lastTick
+        if (since >= 0 && since < TICK_GAP_MS) return
+        lastTick = now
+        blip(1320, 0, 0.035, 0.035)
+      }),
+    /** выбор чипа или дня недели: чуть выше tap */
+    select: () => play(() => blip(1047, 0, 0.09, 0.05)),
+    /** получилось (будильник сохранён): восходящий звоночек */
+    success: () =>
+      play(() => {
+        blip(1047, 0, 0.12, 0.06)
+        blip(1568, 0.1, 0.22, 0.05)
+      }),
     /** переключатель: вверх при включении, вниз при выключении */
     toggle: (on: boolean) =>
       play(() => (on ? blip(660, 0, 0.1, 0.06, 990) : blip(760, 0, 0.1, 0.05, 480))),

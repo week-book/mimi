@@ -15,6 +15,7 @@ function toggle(iso: number) {
       v-for="d in WEEK_DAYS"
       :key="d.iso"
       type="button"
+      data-feedback="day"
       class="day"
       :class="{ 'day--on': model.includes(d.iso) }"
       :aria-pressed="model.includes(d.iso)"
@@ -42,7 +43,7 @@ function toggle(iso: number) {
   cursor: pointer;
   transition: background 0.2s, color 0.2s, transform 0.1s;
 }
-.day:active { transform: scale(0.94); }
+.day { --press-scale: 0.94; }
 .day--on { background: var(--c-pink); color: #fff; font-weight: var(--fw-black); box-shadow: none; }
 .day:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 2px; }
 </style>
