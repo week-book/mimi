@@ -88,6 +88,7 @@ export function useSessionFlow() {
 
   async function leave() {
     if (disposed) return
+    confirming.value = false
     cleanup()
     await navigateTo('/calm')
   }
@@ -152,6 +153,44 @@ export function useSessionFlow() {
     else if (stage.value === 'paused') resume()
     else leave() // подготовка (отмена), завершение (пропустить / вернуться)
   }
+
+  /* ---------- «Назад»: пауза и вопрос «Закончить сессию?» (макет «Сессия, подтверждение») ---------- */
+  const confirming = ref(false)
+  // если вопрос поставил на паузу идущую сессию, то «Назад» на самом вопросе возвращает её в ход;
+  // если человек сам стоял на паузе, остаёмся на паузе
+  let pausedByBack = false
+
+  function onBack(): boolean {
+    if (disposed) return false
+    if (confirming.value) {
+      closeConfirm(pausedByBack) // «Назад» на вопросе = «Продолжить», но только если паузу поставили мы
+      return true
+    }
+    if (stage.value === 'running') {
+      pause()
+      pausedByBack = true
+      confirming.value = true
+    } else if (stage.value === 'paused') {
+      pausedByBack = false
+      confirming.value = true
+    } else {
+      void leave() // подготовка (отмена), «время вышло» и финал: сразу на «Покой»
+    }
+    return true
+  }
+
+  function closeConfirm(resumeSession: boolean) {
+    confirming.value = false
+    if (resumeSession && stage.value === 'paused') resume()
+    pausedByBack = false
+  }
+
+  /** Кнопка «Продолжить» на вопросе: всегда возобновляет */
+  function continueSession() {
+    closeConfirm(true)
+  }
+
+  useBackHandler(onBack)
 
   /* ---------- Что показываем ---------- */
   const live = computed(() => stage.value === 'running' || stage.value === 'closing')
@@ -236,5 +275,7 @@ export function useSessionFlow() {
     cueChip,
     onPrimary,
     leave,
+    confirming,
+    continueSession,
   }
 }

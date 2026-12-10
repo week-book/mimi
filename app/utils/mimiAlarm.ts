@@ -10,6 +10,11 @@ export interface RingingInfo {
   hour?: number
   minute?: number
   snoozeMinutes?: number
+  /**
+   * Приложение вынес на экран сам звонок (человека в нём не было). Пока звонит, это «сейчас»,
+   * когда звонок кончился, это про только что закончившийся звонок.
+   */
+  openedByRing?: boolean
 }
 
 export interface AlarmSystemStatus {
@@ -23,6 +28,8 @@ export interface MimiAlarmPlugin {
   getRinging(): Promise<RingingInfo>
   dismiss(): Promise<void>
   snooze(): Promise<void>
+  /** Свернуть приложение после прощального кадра и вернуть экрану обычное поведение (не поверх блокировки) */
+  leaveApp(): Promise<void>
   /** id одноразовых будильников, сработавших, пока приложение было закрыто (после вызова список очищается) */
   consumeFired(): Promise<{ ids: number[] }>
   status(): Promise<AlarmSystemStatus>

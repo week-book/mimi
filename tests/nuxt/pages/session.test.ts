@@ -6,6 +6,7 @@ import { installFakeAudio } from '../helpers/fakeAudio'
 import { installFakeStorage } from '../helpers/fakeStorage'
 import SessionPage from '~/pages/session.vue'
 import { resetSettings, useSettings } from '~/composables/useSettings'
+import { runBackHandlers } from '~/composables/useBackHandler'
 
 // Страница сессии целиком, с настоящими useTimer и useBreathing. Эти тесты писались как страховка перед тем,
 // как логику страницы вынесли в composables/useSessionFlow.ts: до и после выноса они проходят одинаково.
@@ -207,5 +208,116 @@ describe('экран сессии: конец', () => {
     w.unmount()
     wrapper = null
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('экран сессии: «Назад» (Спринт 22)', () => {
+  const dialog = (w: VueWrapper) => w.find('[role="dialog"]')
+  const back = async () => {
+    const handled = runBackHandlers()
+    await nextTick()
+    return handled
+  }
+
+  async function running() {
+    const w = await open()
+    await sec(5) // подготовка кончилась, дыхание идёт
+    await sec(2)
+    return w
+  }
+
+  it('на ходу: пауза и вопрос «Закончить сессию?», время стоит', async () => {
+    const w = await running()
+    const before = pill(w)
+    expect(await back()).toBe(true)
+    expect(title(w)).toBe('Пауза')
+    expect(dialog(w).exists()).toBe(true)
+    expect(dialog(w).text()).toContain('Закончить сессию?')
+    expect(dialog(w).findAll('button').map((b) => b.text())).toEqual(['Продолжить', 'Закончить'])
+    await sec(10)
+    expect(pill(w)).toBe(before)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('пока открыт вопрос, остальной экран недоступен (inert), потом снова доступен', async () => {
+    const w = await running()
+    expect(w.find('.session__body').attributes('inert')).toBeUndefined()
+    await back()
+    expect(w.find('.session__body').attributes('inert')).toBeDefined()
+    expect(dialog(w).attributes('aria-modal')).toBe('true')
+    await back() // закрыли вопросом «Назад»
+    expect(w.find('.session__body').attributes('inert')).toBeUndefined()
+  })
+
+  it('«Продолжить» возобновляет сессию и закрывает вопрос', async () => {
+    const w = await running()
+    await back()
+    await dialog(w).findAll('button')[0]!.trigger('click')
+    expect(dialog(w).exists()).toBe(false)
+    expect(title(w)).toBe('Вдох')
+    expect(primary(w)).toBe('Пауза')
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('«Закончить» уходит на «Покой» и гасит таймеры', async () => {
+    const w = await running()
+    await back()
+    await dialog(w).findAll('button')[1]!.trigger('click')
+    expect(navigate).toHaveBeenCalledWith('/calm')
+    expect(dialog(w).exists()).toBe(false)
+    await sec(30)
+    expect(navigate).toHaveBeenCalledTimes(1)
+  })
+
+  it('второе «Назад» на вопросе то же, что «Продолжить», если паузу поставили мы', async () => {
+    const w = await running()
+    await back()
+    expect(await back()).toBe(true)
+    expect(dialog(w).exists()).toBe(false)
+    expect(primary(w)).toBe('Пауза') // сессия снова идёт
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('человек сам стоял на паузе: «Назад» открывает вопрос, второе «Назад» закрывает его, пауза остаётся', async () => {
+    const w = await running()
+    await w.find('.btn--primary').trigger('click') // сам нажал «Пауза»
+    expect(primary(w)).toBe('Продолжить')
+    await back()
+    expect(dialog(w).exists()).toBe(true)
+    await back()
+    expect(dialog(w).exists()).toBe(false)
+    expect(title(w)).toBe('Пауза')
+    expect(primary(w)).toBe('Продолжить')
+  })
+
+  it('на паузе у человека кнопка «Продолжить» в вопросе всё равно возобновляет', async () => {
+    const w = await running()
+    await w.find('.btn--primary').trigger('click')
+    await back()
+    await dialog(w).findAll('button')[0]!.trigger('click')
+    expect(primary(w)).toBe('Пауза')
+  })
+
+  it('подготовка: «Назад» отменяет сразу, без вопроса', async () => {
+    const w = await open()
+    expect(await back()).toBe(true)
+    expect(dialog(w).exists()).toBe(false)
+    expect(navigate).toHaveBeenCalledWith('/calm')
+  })
+
+  it('«время вышло» и финал: «Назад» уходит на «Покой» без вопроса', async () => {
+    const w = await running()
+    await sec(58) // 65-я секунда: время вышло, идёт выдох
+    expect(primary(w)).toBe('Пропустить')
+    expect(await back()).toBe(true)
+    expect(dialog(w).exists()).toBe(false)
+    expect(navigate).toHaveBeenCalledWith('/calm')
+  })
+
+  it('после ухода со страницы «Назад» её уже не касается', async () => {
+    await running()
+    wrapper?.unmount()
+    wrapper = null
+    expect(runBackHandlers()).toBe(false)
   })
 })

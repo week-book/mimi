@@ -12,10 +12,21 @@ export interface Ringing {
   source: 'native' | 'web'
 }
 
+/** Прощальный кадр после «Выключить» или «Отложить» (макет «Звонок, прощание») */
+export interface Farewell {
+  kind: 'dismiss' | 'snooze'
+  snoozeMinutes: number
+}
+
+/** Сколько держим прощальный кадр, прежде чем свернуть приложение */
+export const FAREWELL_MS = 2000
+
 const WEB_RING_LIMIT_MS = 10 * 60_000
 
 // Кто сейчас звонит. Одно состояние на всё приложение: его читает экран /ring и сторож маршрутов.
 const ringing = shallowRef<Ringing | null>(null)
+// пока не null, экран звонка остаётся на месте и показывает прощание, а сторож маршрутов не уводит на «Часы»
+const farewell = shallowRef<Farewell | null>(null)
 let webTimeout: ReturnType<typeof setTimeout> | null = null
 let webSnooze: ReturnType<typeof setTimeout> | null = null
 
@@ -68,6 +79,16 @@ export function useRinger() {
     webTimeout = setTimeout(stopWeb, WEB_RING_LIMIT_MS)
   }
 
+  /** Спрашивает Android прямо перед ответом: открыл ли приложение сам звонок (флаг мог появиться уже после начала звонка) */
+  async function closeAfterNativeRing(): Promise<boolean> {
+    try {
+      const fresh = await MimiAlarm.getRinging()
+      return shouldCloseAfterRing({ source: 'native', openedByRing: fresh.openedByRing === true })
+    } catch {
+      return false // не смогли спросить: безопаснее оставить приложение открытым
+    }
+  }
+
   function stopWeb() {
     clearWebTimers()
     melody.stop()
@@ -78,6 +99,9 @@ export function useRinger() {
     const r = ringing.value
     if (!r) return
     if (r.source === 'native') {
+      const close = await closeAfterNativeRing()
+      if (!ringing.value) return // пока спрашивали Android, звонок уже кончился сам
+      if (close) farewell.value = { kind: 'dismiss', snoozeMinutes: r.snoozeMinutes }
       ringing.value = null
       try {
         await MimiAlarm.dismiss()
@@ -93,6 +117,9 @@ export function useRinger() {
     const r = ringing.value
     if (!r) return
     if (r.source === 'native') {
+      const close = await closeAfterNativeRing()
+      if (!ringing.value) return // пока спрашивали Android, звонок уже кончился сам
+      if (close) farewell.value = { kind: 'snooze', snoozeMinutes: r.snoozeMinutes }
       ringing.value = null
       try {
         await MimiAlarm.snooze()
@@ -112,5 +139,16 @@ export function useRinger() {
     }
   }
 
-  return { ringing, applyNative, triggerWeb, dismiss, snooze }
+  /** Прощальный кадр показан: убираем его и сворачиваем приложение */
+  async function finishFarewell() {
+    if (!farewell.value) return
+    farewell.value = null
+    try {
+      await MimiAlarm.leaveApp()
+    } catch (e) {
+      console.error('[mimi] не удалось свернуть приложение после звонка', e)
+    }
+  }
+
+  return { ringing, farewell, applyNative, triggerWeb, dismiss, snooze, finishFarewell }
 }

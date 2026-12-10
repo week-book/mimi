@@ -61,6 +61,18 @@ public class AlarmService extends Service {
     /** Что звонит прямо сейчас (null, если тишина). Читает MimiAlarmPlugin. */
     static volatile Alarm ringing = null;
 
+    /** Приложение уже было на экране, когда начался звонок: человек сам в нём */
+    static volatile boolean appWasOpenAtStart = false;
+    /** MainActivity открыли из-за звонка (полноэкранный интент или нажатие на уведомление) */
+    static volatile boolean ringIntentSeen = false;
+    /** Для последнего закончившегося звонка: приложение вынес на экран сам звонок */
+    static volatile boolean lastRingOpenedApp = false;
+
+    /** Звонит прямо сейчас, и приложение открыл он сам, а не человек */
+    static boolean openedApp() {
+        return ringing != null && ringIntentSeen && !appWasOpenAtStart;
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private Vibrator vibrator;
@@ -116,6 +128,9 @@ public class AlarmService extends Service {
         releaseHardware(); // если уже что-то звонило, начинаем заново
         handler.removeCallbacksAndMessages(null);
 
+        appWasOpenAtStart = MainActivity.isResumed();
+        ringIntentSeen = false;
+        lastRingOpenedApp = false;
         ringing = a;
         startedAt = SystemClock.elapsedRealtime();
 
@@ -226,7 +241,9 @@ public class AlarmService extends Service {
         handler.removeCallbacksAndMessages(null);
         releaseHardware();
         Alarm a = ringing;
+        lastRingOpenedApp = openedApp();
         ringing = null;
+        ringIntentSeen = false;
 
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         if (missed && a != null) postMissed(a);
@@ -239,7 +256,9 @@ public class AlarmService extends Service {
         handler.removeCallbacksAndMessages(null);
         releaseHardware();
         if (ringing != null) {
+            lastRingOpenedApp = openedApp();
             ringing = null;
+            ringIntentSeen = false;
             MimiAlarmPlugin.emitChanged();
         }
         super.onDestroy();

@@ -4,7 +4,7 @@
 definePageMeta({ hideNav: true, bg: 'ring' })
 
 const router = useRouter()
-const { ringing, dismiss, snooze } = useRinger()
+const { ringing, farewell, dismiss, snooze, finishFarewell } = useRinger()
 const now = useNow()
 
 const hello = computed(() => (now.value ? greetingFor(now.value) : null))
@@ -15,8 +15,28 @@ const time = computed(() => {
 
 // сюда попали, но ничего не звонит (перезагрузили страницу, будильник уже выключен)
 onMounted(() => {
-  if (!ringing.value) void router.replace('/')
+  if (!ringing.value && !farewell.value) void router.replace('/')
 })
+
+// Прощальный кадр: приложение открыл сам звонок, значит после «Выключить» или «Отложить» оно сворачивается.
+// Сначала «Часы» (чтобы при следующем открытии не было экрана звонка), потом сворачиваем.
+const byeTitle = computed(() =>
+  farewell.value?.kind === 'snooze' ? `Отложено на ${farewell.value.snoozeMinutes} мин` : 'Будильник выключен',
+)
+let byeTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  farewell,
+  (f) => {
+    if (!f) return
+    clearTimeout(byeTimer)
+    byeTimer = setTimeout(async () => {
+      await router.replace('/')
+      await finishFarewell()
+    }, FAREWELL_MS)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => clearTimeout(byeTimer))
 </script>
 
 <template>
@@ -26,6 +46,18 @@ onMounted(() => {
     <svg class="spark spark--b anim-twinkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c1 6 5 10 11 11-6 1-10 5-11 11-1-6-5-10-11-11 6-1 10-5 11-11z" fill="#C9A8F0" /></svg>
     <svg class="spark spark--c anim-twinkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 14 2 10 2 7a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 3-2 7-10 14z" fill="#FFFFFF" /></svg>
 
+    <template v-if="farewell">
+      <header class="ring__head" role="status">
+        <p class="ring__date">{{ byeTitle }}</p>
+        <h1 class="ring__bye">Хорошего дня</h1>
+      </header>
+      <div class="ring__mimi">
+        <Mimi :size="220" :bob="false" class="ring__bob" />
+      </div>
+      <p class="ring__phrase ring__phrase--bye">Приложение закроется само</p>
+    </template>
+
+    <template v-else>
     <header class="ring__head">
       <p class="ring__date">{{ now ? formatDate(now) : '\u00a0' }}</p>
       <div class="ring__time" role="timer" aria-label="Текущее время">{{ time }}</div>
@@ -42,6 +74,7 @@ onMounted(() => {
       <button type="button" class="ring__wake" @click="dismiss">Проснулась</button>
       <button type="button" class="ring__more" @click="snooze">Ещё {{ ringing?.snoozeMinutes ?? 5 }} минут</button>
     </div>
+    </template>
   </main>
 </template>
 
@@ -90,6 +123,8 @@ onMounted(() => {
   color: var(--c-primary);
   font-variant-numeric: tabular-nums;
 }
+.ring__bye { margin: 10px 0 0; font-size: 48px; font-weight: var(--fw-black); line-height: 1.1; color: var(--c-primary); }
+.ring__phrase--bye { margin-bottom: 120px; }
 .ring__label { margin: 10px 0 0; font-size: 22px; font-weight: var(--fw-black); }
 
 .ring__mimi { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; }

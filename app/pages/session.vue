@@ -2,15 +2,23 @@
 // Экран сессии дыхания. Ход сессии (этапы, таймеры, пауза, завершение) живёт в useSessionFlow.
 definePageMeta({ bg: 'session', hideNav: true })
 
-const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, segments, activeKey, ambientChip, cueChip, onPrimary, leave } =
+const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, segments, activeKey, ambientChip, cueChip, onPrimary, leave, confirming, continueSession } =
   useSessionFlow()
+
+// вопрос «Закончить сессию?» открылся: фокус на безопасную кнопку, чтобы клавиатура и читалка экрана начинали с неё
+const continueBtn = ref<HTMLButtonElement | null>(null)
+watch(confirming, async (open) => {
+  if (!open) return
+  await nextTick()
+  continueBtn.value?.focus()
+})
 </script>
 
 <template>
   <div class="session">
     <FallingPetals />
 
-    <main class="session__body">
+    <main class="session__body" :inert="confirming">
       <header class="session__top">
         <span class="session__top-label">Осталось</span>
         <span class="session__pill" role="timer">{{ timer.display.value }}</span>
@@ -59,6 +67,18 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
 
       <p class="session__hint" aria-live="polite">{{ hint }}</p>
     </main>
+
+    <div v-if="confirming" class="confirm">
+      <div class="confirm__scrim" aria-hidden="true" />
+      <div class="confirm__card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title" class="confirm__title">Закончить сессию?</h2>
+        <p id="confirm-text" class="confirm__text">Дыхание на паузе. Можно продолжить с того же места.</p>
+        <div class="confirm__actions">
+          <button ref="continueBtn" type="button" class="confirm__btn confirm__btn--primary" @click="continueSession">Продолжить</button>
+          <button type="button" class="confirm__btn confirm__btn--light" @click="leave">Закончить</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -180,4 +200,32 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
 @media (prefers-reduced-motion: reduce) {
   .seg__fill { animation-duration: 0.01s !important; }
 }
+/* вопрос «Закончить сессию?» (макет «Сессия, подтверждение») */
+.confirm { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.confirm__scrim { position: absolute; inset: 0; background: rgba(90, 42, 68, 0.5); }
+.confirm__card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px 24px;
+  background: var(--c-card);
+  border-radius: 30px;
+  box-shadow: 0 16px 40px rgba(90, 42, 68, 0.25);
+}
+.confirm__title { margin: 0; font-size: 26px; font-weight: var(--fw-black); color: var(--c-ink); }
+.confirm__text { margin: 8px 0 20px; font-size: 16px; font-weight: var(--fw-bold); line-height: 1.35; color: var(--c-hint); }
+.confirm__actions { display: flex; flex-direction: column; gap: 12px; }
+.confirm__btn {
+  min-height: 56px;
+  border: 0;
+  border-radius: 28px;
+  font-size: 18px;
+  font-weight: var(--fw-black);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.confirm__btn:active { transform: scale(0.98); }
+.confirm__btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
+.confirm__btn--primary { background: var(--c-accent); color: #fff; box-shadow: var(--shadow-button); }
+.confirm__btn--light { background: var(--c-card-tint); color: var(--c-primary); }
 </style>

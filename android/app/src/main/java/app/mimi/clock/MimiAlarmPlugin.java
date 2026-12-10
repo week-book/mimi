@@ -47,6 +47,9 @@ public class MimiAlarmPlugin extends Plugin {
             o.put("hour", a.hour);
             o.put("minute", a.minute);
             o.put("snoozeMinutes", a.snoozeMinutes);
+            o.put("openedByRing", AlarmService.openedApp());
+        } else {
+            o.put("openedByRing", AlarmService.lastRingOpenedApp);
         }
         return o;
     }
@@ -59,7 +62,8 @@ public class MimiAlarmPlugin extends Plugin {
         if (AlarmService.ringing == null) {
             Activity activity = p.getActivity();
             if (activity instanceof MainActivity) {
-                activity.runOnUiThread(() -> ((MainActivity) activity).setRingMode(false));
+                final boolean keep = AlarmService.lastRingOpenedApp;
+                activity.runOnUiThread(() -> ((MainActivity) activity).endRingMode(keep));
             }
         }
     }
@@ -95,6 +99,15 @@ public class MimiAlarmPlugin extends Plugin {
     @PluginMethod
     public void snooze(PluginCall call) {
         sendToService(AlarmService.ACTION_SNOOZE);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void leaveApp(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) {
+            activity.runOnUiThread(() -> ((MainActivity) activity).leaveApp());
+        }
         call.resolve();
     }
 

@@ -12,6 +12,7 @@ const cap = vi.hoisted(() => ({
     dismiss: vi.fn(),
     snooze: vi.fn(),
     getRinging: vi.fn(),
+    leaveApp: vi.fn(),
     consumeFired: vi.fn(),
     addListener: vi.fn(),
   },
@@ -53,6 +54,8 @@ beforeEach(() => {
   cap.plugin.sync.mockReset().mockResolvedValue({ count: 0 })
   cap.plugin.dismiss.mockReset().mockResolvedValue(undefined)
   cap.plugin.snooze.mockReset().mockResolvedValue(undefined)
+  cap.plugin.leaveApp.mockReset().mockResolvedValue(undefined)
+  cap.plugin.getRinging.mockReset().mockResolvedValue({ ringing: true, openedByRing: false })
 })
 
 afterEach(() => {
@@ -364,12 +367,13 @@ describe('useRinger: dismiss и snooze в браузере', () => {
 })
 
 describe('useRinger: native-режим', () => {
-  it('dismiss вызывает MimiAlarm.dismiss и сразу очищает состояние', async () => {
+  it('dismiss вызывает MimiAlarm.dismiss и очищает состояние, не дожидаясь, пока Android выключит звук', async () => {
     const { ringer } = await fresh()
     ringer.applyNative({ ringing: true, id: 4, snoozeMinutes: 10 })
-    const p = ringer.dismiss()
-    expect(ringer.ringing.value).toBeNull() // экран закрывается, не дожидаясь ответа Android
-    await p
+    cap.plugin.dismiss.mockReturnValue(new Promise(() => {})) // Android не отвечает
+    void ringer.dismiss()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ringer.ringing.value).toBeNull()
     expect(cap.plugin.dismiss).toHaveBeenCalledTimes(1)
     expect(cap.plugin.snooze).not.toHaveBeenCalled()
   })
@@ -377,9 +381,10 @@ describe('useRinger: native-режим', () => {
   it('snooze вызывает MimiAlarm.snooze и сразу очищает состояние', async () => {
     const { ringer } = await fresh()
     ringer.applyNative({ ringing: true, id: 4, snoozeMinutes: 10 })
-    const p = ringer.snooze()
+    cap.plugin.snooze.mockReturnValue(new Promise(() => {}))
+    void ringer.snooze()
+    await vi.advanceTimersByTimeAsync(0)
     expect(ringer.ringing.value).toBeNull()
-    await p
     expect(cap.plugin.snooze).toHaveBeenCalledTimes(1)
     expect(cap.plugin.dismiss).not.toHaveBeenCalled()
   })
@@ -422,5 +427,94 @@ describe('useRinger: native-режим', () => {
     expect(ringer.ringing.value).toBeNull()
     ringer.applyNative({ ringing: true, id: 2 })
     expect(ringer.ringing.value?.alarmId).toBe(2)
+  })
+})
+
+describe('useRinger: прощальный кадр и сворачивание (Спринт 22)', () => {
+  it('приложение открыл звонок: «Выключить» ставит прощальный кадр, звонок очищен, Android выключен', async () => {
+    cap.plugin.getRinging.mockResolvedValue({ ringing: true, openedByRing: true })
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4, snoozeMinutes: 10 })
+    await ringer.dismiss()
+    expect(ringer.farewell.value).toEqual({ kind: 'dismiss', snoozeMinutes: 10 })
+    expect(ringer.ringing.value).toBeNull()
+    expect(cap.plugin.dismiss).toHaveBeenCalledTimes(1)
+    expect(cap.plugin.leaveApp).not.toHaveBeenCalled() // сворачиваем только после кадра
+  })
+
+  it('приложение открыл звонок: «Отложить» тоже даёт прощальный кадр', async () => {
+    cap.plugin.getRinging.mockResolvedValue({ ringing: true, openedByRing: true })
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4, snoozeMinutes: 5 })
+    await ringer.snooze()
+    expect(ringer.farewell.value).toEqual({ kind: 'snooze', snoozeMinutes: 5 })
+    expect(cap.plugin.snooze).toHaveBeenCalledTimes(1)
+  })
+
+  it('человек был в приложении сам: кадра и сворачивания нет', async () => {
+    cap.plugin.getRinging.mockResolvedValue({ ringing: true, openedByRing: false })
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4 })
+    await ringer.dismiss()
+    expect(ringer.farewell.value).toBeNull()
+    expect(cap.plugin.dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('Android не ответил на вопрос: безопаснее оставить приложение открытым', async () => {
+    cap.plugin.getRinging.mockRejectedValue(new Error('нет связи'))
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4 })
+    await ringer.dismiss()
+    expect(ringer.farewell.value).toBeNull()
+    expect(cap.plugin.dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('звонок в браузере: Android не спрашиваем, кадра нет', async () => {
+    const { ringer, alarm } = await setup()
+    ringer.triggerWeb({ ...alarm, snoozeMinutes: 5 })
+    await ringer.dismiss()
+    expect(cap.plugin.getRinging).not.toHaveBeenCalled()
+    expect(ringer.farewell.value).toBeNull()
+  })
+
+  it('звонок кончился сам, пока спрашивали Android: ничего не выключаем второй раз', async () => {
+    let answer: (v: { ringing: boolean; openedByRing: boolean }) => void = () => {}
+    cap.plugin.getRinging.mockReturnValue(new Promise((res) => (answer = res)))
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4 })
+    const p = ringer.dismiss()
+    ringer.applyNative({ ringing: false })
+    answer({ ringing: false, openedByRing: true })
+    await p
+    expect(cap.plugin.dismiss).not.toHaveBeenCalled()
+    expect(ringer.farewell.value).toBeNull()
+  })
+
+  it('finishFarewell: убирает кадр и просит Android свернуть приложение один раз', async () => {
+    cap.plugin.getRinging.mockResolvedValue({ ringing: true, openedByRing: true })
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4 })
+    await ringer.dismiss()
+    await ringer.finishFarewell()
+    await ringer.finishFarewell()
+    expect(ringer.farewell.value).toBeNull()
+    expect(cap.plugin.leaveApp).toHaveBeenCalledTimes(1)
+  })
+
+  it('finishFarewell без кадра ничего не делает', async () => {
+    const { ringer } = await fresh()
+    await ringer.finishFarewell()
+    expect(cap.plugin.leaveApp).not.toHaveBeenCalled()
+  })
+
+  it('ошибка Android при сворачивании: не падаем, пишем в консоль', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    cap.plugin.getRinging.mockResolvedValue({ ringing: true, openedByRing: true })
+    cap.plugin.leaveApp.mockRejectedValue(new Error('нет активности'))
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, id: 4 })
+    await ringer.dismiss()
+    await expect(ringer.finishFarewell()).resolves.toBeUndefined()
+    expect(err).toHaveBeenCalledTimes(1)
   })
 })
