@@ -106,7 +106,7 @@ export { base as test, expect }
 /* Экраны для проходов «на каждом экране и каждом размере»             */
 /* ------------------------------------------------------------------ */
 
-export type ScreenName = 'home' | 'alarms' | 'alarm-new' | 'alarm-edit' | 'timer' | 'calm' | 'session' | 'ring'
+export type ScreenName = 'home' | 'alarms' | 'alarm-new' | 'alarm-edit' | 'timer' | 'calm' | 'session' | 'ring' | 'settings'
 
 /** Несколько будильников, чтобы список был длинным и нижняя навигация могла закрыть последний */
 export const MANY_ALARMS = alarmsStorage(
@@ -138,6 +138,12 @@ export async function gotoScreen(page: Page, name: ScreenName, opts: OpenOptions
     await page.waitForURL(/\/session$/)
     return
   }
+  if (name === 'settings') {
+    await openApp(page, '/', opts)
+    await page.getByRole('link', { name: 'Настройки' }).click()
+    await page.waitForURL(/\/settings$/)
+    return
+  }
   const start = name === 'home' ? '/' : name === 'alarms' || name.startsWith('alarm') ? '/alarm' : name === 'timer' ? '/timer' : '/calm'
   await openApp(page, start, { ...opts, storage })
   if (name === 'alarm-new') await page.getByRole('link', { name: 'Добавить будильник' }).click({ timeout: 8_000 })
@@ -152,4 +158,4 @@ export async function settle(page: Page) {
 
 /** Экраны, где есть нижняя навигация */
 export const NAV_SCREENS: ScreenName[] = ['home', 'alarms', 'timer', 'calm']
-export const ALL_SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'timer', 'calm', 'session', 'ring']
+export const ALL_SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'timer', 'calm', 'session', 'ring', 'settings']

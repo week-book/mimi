@@ -16,7 +16,7 @@ export function resolveBack(path: string): BackAction {
   // редактор будильника: как «Отмена», несохранённое не записывается
   if (p.startsWith('/alarm/')) return { type: 'go', to: '/alarm' }
   if (TABS.includes(p)) return { type: 'go', to: '/' }
-  // «Настройки» (появятся в Спринте 25), сессия дыхания при отсутствии своего обработчика и любой неизвестный экран
+  // «Настройки», сессия дыхания при отсутствии своего обработчика и любой неизвестный экран
   if (p === '/session') return { type: 'go', to: '/calm' }
   return { type: 'go', to: '/' }
 }

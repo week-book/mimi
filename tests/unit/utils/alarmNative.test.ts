@@ -69,7 +69,7 @@ describe('syncNativeAlarms', () => {
     await syncNativeAlarms([alarm()])
     expect(cap.sync).toHaveBeenCalledTimes(1)
     const arg = cap.sync.mock.calls[0]![0]
-    expect(Object.keys(arg)).toEqual(['alarms'])
+    expect(Object.keys(arg)).toEqual(['hour12', 'alarms'])
     expect(typeof arg.alarms).toBe('string')
   })
 

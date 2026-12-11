@@ -8,9 +8,10 @@ const { ringing, farewell, dismiss, snooze, finishFarewell } = useRinger()
 const now = useNow()
 
 const hello = computed(() => (now.value ? greetingFor(now.value) : null))
+const { parts } = useAppSettings()
 const time = computed(() => {
-  if (now.value) return `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}`
-  return ringing.value ? `${pad2(ringing.value.hour)}:${pad2(ringing.value.minute)}` : '--:--'
+  if (now.value) return parts(now.value.getHours(), now.value.getMinutes())
+  return ringing.value ? parts(ringing.value.hour, ringing.value.minute) : { time: '--:--', period: '' }
 })
 
 // сюда попали, но ничего не звонит (перезагрузили страницу, будильник уже выключен)
@@ -60,7 +61,9 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
     <template v-else>
     <header class="ring__head">
       <p class="ring__date">{{ now ? formatDate(now) : '\u00a0' }}</p>
-      <div class="ring__time" role="timer" aria-label="Текущее время">{{ time }}</div>
+      <div class="ring__time" :class="{ 'ring__time--12': time.period }" role="timer" aria-label="Текущее время">
+        {{ time.time }}<span v-if="time.period" class="ring__period"> {{ time.period }}</span>
+      </div>
       <h1 class="ring__label">{{ ringing?.label || DEFAULT_ALARM_LABEL }}</h1>
     </header>
 
@@ -123,6 +126,8 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
   color: var(--c-primary);
   font-variant-numeric: tabular-nums;
 }
+.ring__time--12 { font-size: min(84px, 21vw); }
+.ring__period { font-size: 0.32em; }
 .ring__bye { margin: 10px 0 0; font-size: 48px; font-weight: var(--fw-black); line-height: 1.1; color: var(--c-primary); }
 .ring__phrase--bye { margin-bottom: 120px; }
 .ring__label { margin: 10px 0 0; font-size: 22px; font-weight: var(--fw-black); }

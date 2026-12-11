@@ -76,6 +76,7 @@ public class MimiAlarmPlugin extends Plugin {
     @PluginMethod
     public void sync(PluginCall call) {
         try {
+            AlarmStore.setHour12(getContext(), Boolean.TRUE.equals(call.getBoolean("hour12", false)));
             int count = AlarmStore.sync(getContext(), call.getString("alarms", "[]"));
             JSObject r = new JSObject();
             r.put("count", count);

@@ -1,16 +1,23 @@
 <script setup lang="ts">
-// Барабан выбора часа или минуты: три строки, средняя выбрана (как в макете «Новый будильник»).
+// Барабан выбора часа, минуты или AM/PM: три строки, средняя выбрана (как в макете «Новый будильник»).
 // Крутится пальцем, колесом мыши, стрелками ↑↓; закольцован (после 59 идёт 00).
 // Технически: список из пяти одинаковых кругов чисел, scroll-snap держит строку по центру,
 // а когда прокрутка успокоилась, барабан незаметно возвращается в средний круг.
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   max: number // 24 для часов, 60 для минут
   label: string // для скринридера: «Часы»
-}>()
+  format?: (value: number) => string // как показать число; по умолчанию две цифры
+  loop?: boolean // false: список из двух-трёх строк без кольца (AM/PM)
+}>(), { format: undefined, loop: true })
 const model = defineModel<number>({ required: true })
 
 const ITEM = 56 // высота строки, px; видно три строки
-const CYCLES = 5
+const CYCLES = props.loop ? 5 : 1
+// у закольцованного над выбранной строкой всегда есть соседняя, у короткого списка вместо неё пустое поле
+const LEAD = props.loop ? 1 : 0
+const topFor = (idx: number) => (idx - LEAD) * ITEM
+const idxAt = (top: number) => Math.min(props.max * CYCLES - 1, Math.max(0, Math.round(top / ITEM) + LEAD))
+const text = (value: number) => (props.format ?? pad2)(value)
 
 const feedback = useFeedback()
 const el = ref<HTMLElement | null>(null)
@@ -37,7 +44,7 @@ function stepTo(idx: number) {
 function jumpTo(idx: number, smooth: boolean) {
   pendingIdx = smooth ? idx : null
   settleWaits = 0
-  el.value?.scrollTo({ top: (idx - 1) * ITEM, behavior: smooth ? 'smooth' : 'instant' })
+  el.value?.scrollTo({ top: topFor(idx), behavior: smooth ? 'smooth' : 'instant' })
   if (smooth) stepTo(idx)
   else centerIdx.value = idx
   // события прокрутки могут не прийти (уже стоим на этой строке, кадры встали): settle должен сработать в любом случае
@@ -54,6 +61,7 @@ function cancelGlide() {
 
 // ближайшая к текущему положению строка с нужным значением
 function nearestIndex(value: number) {
+  if (!props.loop) return value
   const base = centerIdx.value - valueAt(centerIdx.value) + value
   return [base - props.max, base, base + props.max].reduce((best, c) =>
     Math.abs(c - centerIdx.value) < Math.abs(best - centerIdx.value) ? c : best,
@@ -64,17 +72,17 @@ function settle() {
   const node = el.value
   if (!node) return
   if (pendingIdx !== null) {
-    const arrived = Math.abs(node.scrollTop - (pendingIdx - 1) * ITEM) <= 1
+    const arrived = Math.abs(node.scrollTop - topFor(pendingIdx)) <= 1
     if (!arrived && settleWaits++ < MAX_SETTLE_WAITS) {
       settleTimer = setTimeout(settle, 60) // ещё едем: промежуточную строку не фиксируем
       return
     }
     pendingIdx = null
   }
-  let idx = Math.round(node.scrollTop / ITEM) + 1
+  let idx = idxAt(node.scrollTop)
   stepTo(idx) // до возврата в средний круг: тот молчит
   const cycle = Math.floor(idx / props.max)
-  if (cycle < 1 || cycle > CYCLES - 2) {
+  if (props.loop && (cycle < 1 || cycle > CYCLES - 2)) {
     idx = Math.floor(CYCLES / 2) * props.max + valueAt(idx)
     jumpTo(idx, false)
   }
@@ -88,7 +96,7 @@ function onScroll() {
     raf = requestAnimationFrame(() => {
       raf = 0
       // пока едем к цели, подсвеченной остаётся цель, а не промежуточная строка
-      if (el.value && pendingIdx === null) stepTo(Math.round(el.value.scrollTop / ITEM) + 1)
+      if (el.value && pendingIdx === null) stepTo(idxAt(el.value.scrollTop))
     })
   }
   clearTimeout(settleTimer)
@@ -98,7 +106,9 @@ function onScroll() {
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
   e.preventDefault()
-  jumpTo((pendingIdx ?? centerIdx.value) + (e.key === 'ArrowDown' ? 1 : -1), true)
+  const next = (pendingIdx ?? centerIdx.value) + (e.key === 'ArrowDown' ? 1 : -1)
+  if (next < 0 || next >= props.max * CYCLES) return
+  jumpTo(next, true)
 }
 
 onMounted(() => {
@@ -127,12 +137,13 @@ watch(model, (v) => {
       :aria-valuemin="0"
       :aria-valuemax="max - 1"
       :aria-valuenow="model"
-      :aria-valuetext="pad2(model)"
+      :aria-valuetext="text(model)"
       @scroll.passive="onScroll"
       @wheel.passive="cancelGlide"
       @touchstart.passive="cancelGlide"
       @keydown="onKey"
     >
+      <div v-if="!loop" class="wheel__pad" aria-hidden="true" />
       <div
         v-for="(n, i) in items"
         :key="i"
@@ -141,8 +152,9 @@ watch(model, (v) => {
         aria-hidden="true"
         @click="jumpTo(i, true)"
       >
-        {{ pad2(n) }}
+        {{ text(n) }}
       </div>
+      <div v-if="!loop" class="wheel__pad" aria-hidden="true" />
     </div>
   </div>
 </template>
@@ -170,6 +182,7 @@ watch(model, (v) => {
 }
 .wheel__list::-webkit-scrollbar { display: none; }
 .wheel__list:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; border-radius: 20px; }
+.wheel__pad { height: 56px; }
 .wheel__item {
   height: 56px;
   display: flex;

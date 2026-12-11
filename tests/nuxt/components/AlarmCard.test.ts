@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { saveAppSettings } from '~/utils/appSettings'
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import AlarmCard from '~/components/AlarmCard.vue'
 import type { Alarm } from '~/types'
@@ -27,6 +28,9 @@ function alarm(over: Partial<Alarm> = {}): Alarm {
 }
 
 const mountCard = (a: Alarm) => mountSuspended(AlarmCard, { props: { alarm: a } })
+
+// в тестовом окружении системная локаль en-US (12 часов), а здесь проверяется 24-часовой вид
+beforeAll(() => saveAppSettings({ timeFormat: '24' }))
 
 describe('AlarmCard: что показывает', () => {
   it('время с нулями впереди', async () => {

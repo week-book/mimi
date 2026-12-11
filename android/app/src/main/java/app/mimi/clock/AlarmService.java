@@ -295,7 +295,11 @@ public class AlarmService extends Service {
         return PendingIntent.getService(this, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static String clock(Alarm a) {
+    private String clock(Alarm a) {
+        if (AlarmStore.hour12(this)) {
+            int h = a.hour % 12 == 0 ? 12 : a.hour % 12;
+            return String.format(java.util.Locale.US, "%d:%02d %s", h, a.minute, a.hour < 12 ? "AM" : "PM");
+        }
         return String.format(java.util.Locale.US, "%02d:%02d", a.hour, a.minute);
     }
 

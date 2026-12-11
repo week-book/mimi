@@ -127,7 +127,7 @@ test.describe('Области нажатия не меньше 44×44', () => {
   // недели на узких экранах уже 44 px. Экраны с такими элементами помечены `fail`: когда
   // область нажатия расширят (без изменения вида, например псевдоэлементом), Playwright сообщит,
   // что тест «неожиданно прошёл», и пометку надо снять.
-  const KNOWN: ScreenName[] = ['alarms', 'alarm-new', 'alarm-edit', 'calm']
+  const KNOWN: ScreenName[] = ['alarms', 'alarm-new', 'alarm-edit', 'calm', 'settings']
   for (const screen of ALL_SCREENS) {
     test(`экран «${screen}»`, async ({ page }) => {
       if (KNOWN.includes(screen) && !process.env.MIMI_STRICT_TAP) test.fail(true, 'переключатели 50×30 и узкие кнопки дней')

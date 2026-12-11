@@ -3,6 +3,19 @@
 definePageMeta({ hideNav: true })
 
 const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDelete, askDelete } = useAlarmEditor()
+
+// В 12-часовом виде два барабана вместо одного (12, 1…11 и AM/PM). Будильник по-прежнему хранится в 0..23.
+const { hour12 } = useAppSettings()
+const dialHour = computed({
+  get: () => draft.hour % 12,
+  set: (h: number) => (draft.hour = h + (draft.hour >= 12 ? 12 : 0)),
+})
+const period = computed({
+  get: () => (draft.hour >= 12 ? 1 : 0),
+  set: (p: number) => (draft.hour = (draft.hour % 12) + p * 12),
+})
+const dialText = (h: number) => String(h || 12)
+const periodText = (p: number) => (p ? 'PM' : 'AM')
 </script>
 
 <template>
@@ -13,10 +26,12 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
       <span class="edit__spacer" aria-hidden="true" />
     </header>
 
-    <section class="time" aria-label="Время">
-      <TimeWheel v-model="draft.hour" :max="24" label="Часы" />
+    <section class="time" :class="{ 'time--12': hour12 }" aria-label="Время">
+      <TimeWheel v-if="hour12" key="h12" v-model="dialHour" :max="12" label="Часы" :format="dialText" />
+      <TimeWheel v-else key="h24" v-model="draft.hour" :max="24" label="Часы" />
       <span class="time__colon" aria-hidden="true">:</span>
       <TimeWheel v-model="draft.minute" :max="60" label="Минуты" />
+      <TimeWheel v-if="hour12" v-model="period" :max="2" :loop="false" label="AM или PM" :format="periodText" />
     </section>
 
     <div class="field">
@@ -94,6 +109,9 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
 }
+/* три колонки должны влезать в экран 320px */
+.time--12 .wheel { width: 72px; }
+.time--12 .wheel:last-child :deep(.wheel__item--on) { font-size: 32px; }
 .time__colon { margin-top: -2px; font-size: 48px; font-weight: var(--fw-black); color: var(--c-primary); }
 
 .field { display: flex; flex-direction: column; gap: 6px; }

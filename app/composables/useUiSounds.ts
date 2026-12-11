@@ -1,31 +1,16 @@
-import { ref, watch } from 'vue'
+import { computed } from 'vue'
+import { appSettings, saveAppSettings } from '~/utils/appSettings'
 
 // Мягкие звуки интерфейса. Один AudioContext на всё приложение
 // (та же причина, что у useMeditationAudio). Звуки тихие и короткие.
-const KEY = 'mimi:uisounds:v1'
 /** Чаще тик не играет: быстрая прокрутка барабана иначе трещит (таблица отклика) */
 export const TICK_GAP_MS = 60
 let lastTick = -Infinity
-const enabled = ref(true)
-let loaded = false
 let ctx: AudioContext | null = null
-
-function load() {
-  if (loaded || typeof window === 'undefined') return
-  loaded = true
-  try {
-    enabled.value = localStorage.getItem(KEY) !== 'off'
-  } catch {
-    /* хранилище недоступно: оставляем включённым */
-  }
-  watch(enabled, (v) => {
-    try {
-      localStorage.setItem(KEY, v ? 'on' : 'off')
-    } catch {
-      /* не страшно */
-    }
-  })
-}
+const enabled = computed({
+  get: () => appSettings().sounds,
+  set: (sounds: boolean) => saveAppSettings({ sounds }),
+})
 
 function audio(): AudioContext | null {
   if (ctx) return ctx
@@ -63,7 +48,6 @@ function play(fn: () => void) {
 }
 
 export function useUiSounds() {
-  load()
   return {
     enabled,
     /** лёгкое касание кнопки или вкладки */

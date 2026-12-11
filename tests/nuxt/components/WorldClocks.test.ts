@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveAppSettings } from '~/utils/appSettings'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import type { VueWrapper } from '@vue/test-utils'
 import WorldClocks from '~/components/WorldClocks.vue'
@@ -29,6 +30,9 @@ async function mountClocks(iso: string) {
 
 const cards = (w: Awaited<ReturnType<typeof mountClocks>>) =>
   w.findAll('.world__card').map((c) => [c.find('.world__city').text(), c.find('.world__time').text()])
+
+// в тестовом окружении системная локаль en-US (12 часов), а здесь проверяется 24-часовой вид
+beforeAll(() => saveAppSettings({ timeFormat: '24' }))
 
 describe('WorldClocks', () => {
   it('две карточки: Прага и Токио', async () => {

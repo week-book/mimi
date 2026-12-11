@@ -1,33 +1,12 @@
-import { ref } from 'vue'
+import { appSettings, saveAppSettings } from './appSettings'
 
-const KEY = 'mimi:haptics:v1'
-const enabled = ref(true)
-let loaded = false
-
-function load() {
-  if (loaded || typeof window === 'undefined') return
-  loaded = true
-  try {
-    enabled.value = window.localStorage.getItem(KEY) !== 'off'
-  } catch {
-    /* хранилище недоступно: оставляем включённой */
-  }
-}
-
-/** Выключатель вибрации, отдельный от звуков. Экран настроек появится в Спринте 25. */
+/** Выключатель вибрации, отдельный от звуков. Переключается на экране настроек. */
 export function hapticsEnabled(): boolean {
-  load()
-  return enabled.value
+  return appSettings().haptics
 }
 
 export function setHapticsEnabled(on: boolean): void {
-  load()
-  enabled.value = on
-  try {
-    window.localStorage.setItem(KEY, on ? 'on' : 'off')
-  } catch {
-    /* не страшно: настройка живёт до закрытия приложения */
-  }
+  saveAppSettings({ haptics: on })
 }
 
 /** Короткая вибрация там, где она есть. Без поддержки или при отказе браузера ничего не делает. */

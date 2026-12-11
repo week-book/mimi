@@ -24,7 +24,7 @@ export interface AlarmSystemStatus {
 
 export interface MimiAlarmPlugin {
   /** Передаёт весь список будильников (JSON-строкой) и заново ставит системные будильники */
-  sync(options: { alarms: string }): Promise<{ count: number }>
+  sync(options: { alarms: string; hour12: boolean }): Promise<{ count: number }>
   getRinging(): Promise<RingingInfo>
   dismiss(): Promise<void>
   snooze(): Promise<void>

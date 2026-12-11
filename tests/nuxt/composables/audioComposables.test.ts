@@ -383,10 +383,10 @@ describe('useUiSounds', () => {
     const s = await freshUiSounds()
     s.enabled.value = false
     await flush()
-    expect(ls.peek('mimi:uisounds:v1')).toBe('off')
+    expect(ls.peek('mimi:settings:v1')).toContain('"sounds":false')
     s.enabled.value = true
     await flush()
-    expect(ls.peek('mimi:uisounds:v1')).toBe('on')
+    expect(ls.peek('mimi:settings:v1')).toContain('"sounds":true')
   })
 
   it('хранилище бросает исключение на записи: не падаем', async () => {

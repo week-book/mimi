@@ -6,7 +6,9 @@ import type { Alarm } from '~/types'
 const props = defineProps<{ alarm: Alarm }>()
 const emit = defineEmits<{ toggle: [enabled: boolean] }>()
 
-const time = computed(() => alarmTime(props.alarm))
+const { clock, parts } = useAppSettings()
+const time = computed(() => clock(props.alarm.hour, props.alarm.minute))
+const shown = computed(() => parts(props.alarm.hour, props.alarm.minute))
 const title = computed(() => props.alarm.label || DEFAULT_ALARM_LABEL)
 const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days) : 'Выключен'))
 </script>
@@ -14,7 +16,7 @@ const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days)
 <template>
   <article class="alarm" :class="{ 'alarm--off': !alarm.enabled }">
     <NuxtLink :to="`/alarm/${alarm.id}`" class="alarm__main" :aria-label="`Изменить будильник ${time} ${title}`">
-      <span class="alarm__time">{{ time }}</span>
+      <span class="alarm__time">{{ shown.time }}<span v-if="shown.period" class="period"> {{ shown.period }}</span></span>
       <span class="alarm__title">{{ title }}</span>
       <span class="alarm__sub">{{ sub }}</span>
     </NuxtLink>
@@ -54,6 +56,7 @@ const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days)
   color: var(--c-primary);
   font-variant-numeric: tabular-nums;
 }
+.period { font-size: 0.45em; }
 .alarm__title {
   margin-top: 6px;
   font-size: 14px;

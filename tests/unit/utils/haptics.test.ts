@@ -27,7 +27,7 @@ describe('выключатель вибрации', () => {
     setHapticsEnabled(false)
     vibrate([10, 30, 10])
     expect(fn).not.toHaveBeenCalled()
-    expect(setItem).toHaveBeenCalledWith('mimi:haptics:v1', 'off')
+    expect(setItem).toHaveBeenCalledWith('mimi:settings:v1', expect.stringContaining('"haptics":false'))
     setHapticsEnabled(true)
     vibrate([10, 30, 10])
     expect(fn).toHaveBeenCalledWith([10, 30, 10])

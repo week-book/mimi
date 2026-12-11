@@ -34,6 +34,8 @@ final class AlarmStore {
     private static final String K_SNOOZE = "snooze"; // JSON-объект {"id": момент_в_мс} отложенных звонков
     private static final String K_FIRED = "fired"; // JSON-массив id одноразовых, о которых приложение ещё не знает
 
+    private static final String K_HOUR12 = "hour12"; // формат времени для уведомлений
+
     private AlarmStore() {}
 
     private static SharedPreferences prefs(Context c) {
@@ -41,6 +43,15 @@ final class AlarmStore {
     }
 
     /* ---------- чтение и запись ---------- */
+
+    static void setHour12(Context c, boolean hour12) {
+        prefs(c).edit().putBoolean(K_HOUR12, hour12).apply();
+    }
+
+    /** Пока приложение ничего не присылало, берём системный переключатель «24-часовой формат» */
+    static boolean hour12(Context c) {
+        return prefs(c).getBoolean(K_HOUR12, !android.text.format.DateFormat.is24HourFormat(c));
+    }
 
     static synchronized List<Alarm> load(Context c) {
         List<Alarm> list = new ArrayList<>();

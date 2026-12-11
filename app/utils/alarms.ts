@@ -1,5 +1,5 @@
 import type { Alarm } from '~/types'
-import { pad2 } from './time'
+import { formatClock } from './time'
 
 export const DEFAULT_ALARM_LABEL = 'Будильник'
 export const SNOOZE_OPTIONS = [5, 10, 15] as const
@@ -18,7 +18,7 @@ export const WEEK_DAYS = [
 /** День недели по ISO: понедельник = 1, воскресенье = 7 */
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1
 
-export const alarmTime = (a: Pick<Alarm, 'hour' | 'minute'>) => `${pad2(a.hour)}:${pad2(a.minute)}`
+export const alarmTime = (a: Pick<Alarm, 'hour' | 'minute'>, hour12 = false) => formatClock(a.hour, a.minute, hour12)
 
 /** «Пн Вт Ср Чт Пт», «Сб Вс», «Каждый день», «Один раз» */
 export function describeDays(days: number[]): string {
@@ -58,9 +58,9 @@ export function findNext(alarms: Alarm[], from: Date): { alarm: Alarm; at: Date 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
 /** «Сегодня, 07:30», «Завтра, 07:30», «Пн, 07:30» */
-export function formatWhen(at: Date, now: Date): string {
+export function formatWhen(at: Date, now: Date, hour12 = false): string {
   const dayDiff = Math.round((startOfDay(at) - startOfDay(now)) / 86_400_000)
-  const time = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`
+  const time = formatClock(at.getHours(), at.getMinutes(), hour12)
   if (dayDiff === 0) return `Сегодня, ${time}`
   if (dayDiff === 1) return `Завтра, ${time}`
   const day = WEEK_DAYS.find((d) => d.iso === isoWeekday(at))!
