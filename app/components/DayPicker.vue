@@ -19,7 +19,7 @@ function toggle(iso: number) {
       class="day"
       :class="{ 'day--on': model.includes(d.iso) }"
       :aria-pressed="model.includes(d.iso)"
-      :aria-label="d.full"
+      :aria-label="`${d.short}, ${d.full}`"
       @click="toggle(d.iso)"
     >
       {{ d.short }}
@@ -30,7 +30,7 @@ function toggle(iso: number) {
 <style scoped>
 .days { display: flex; justify-content: space-between; }
 .day {
-  width: 42px;
+  width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -44,6 +44,10 @@ function toggle(iso: number) {
   transition: background 0.2s, color 0.2s, transform 0.1s;
 }
 .day { --press-scale: 0.94; }
-.day--on { background: var(--c-pink); color: #fff; font-weight: var(--fw-black); box-shadow: none; }
+.day--on { background: var(--c-accent); color: #fff; font-weight: var(--fw-black); box-shadow: none; }
 .day:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 2px; }
+/* на узких экранах семь кнопок по 44px помещаются только с заходом в поля страницы */
+@media (max-width: 355px) {
+  .days { margin-inline: -18px; }
+}
 </style>

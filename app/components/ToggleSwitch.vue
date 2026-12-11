@@ -27,26 +27,33 @@ function flip() {
 </template>
 
 <style scoped>
+/* кнопка 56×44, видимая дорожка 50×30 внутри неё */
 .switch {
   position: relative;
   flex: none;
-  width: 50px;
-  height: 30px;
+  width: 56px;
+  height: 44px;
+  margin: -7px -3px;
   padding: 0;
   border: 0;
-  border-radius: 15px;
-  background: var(--c-track);
+  border-radius: 22px;
+  background: transparent;
   cursor: pointer;
-  transition: background 0.2s;
   --press-scale: 1; /* откликается бегунком, а не сжатием */
 }
-/* невидимая область нажатия до 44px по высоте */
-.switch::before { content: ''; position: absolute; inset: -7px -4px; }
-.switch--on { background: var(--c-pink); }
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 7px 3px;
+  border-radius: 15px;
+  background: var(--c-track);
+  transition: background 0.2s;
+}
+.switch--on::before { background: var(--c-accent); }
 .switch__knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 9px;
+  left: 5px;
   width: 26px;
   height: 26px;
   border-radius: 13px;
@@ -58,5 +65,5 @@ function flip() {
 @media (prefers-reduced-motion: reduce) {
   .switch__knob { transition: none; }
 }
-.switch:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
+.switch:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 0; }
 </style>

@@ -7,7 +7,6 @@ const router = useRouter()
 const { ringing, farewell, dismiss, snooze, finishFarewell } = useRinger()
 const now = useNow()
 
-const hello = computed(() => (now.value ? greetingFor(now.value) : null))
 const { parts } = useAppSettings()
 const time = computed(() => {
   if (now.value) return parts(now.value.getHours(), now.value.getMinutes())
@@ -71,11 +70,11 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
       <Mimi :size="220" :bob="false" class="ring__bob" />
     </div>
 
-    <p class="ring__phrase">{{ hello ? `${hello.title}! Пора вставать` : '\u00a0' }}</p>
+    <p class="ring__phrase">Пора вставать</p>
 
     <div class="ring__actions">
-      <button type="button" class="ring__wake" @click="dismiss">Проснулась</button>
-      <button type="button" class="ring__more" @click="snooze">Ещё {{ ringing?.snoozeMinutes ?? 5 }} минут</button>
+      <button type="button" class="ring__wake" @click="dismiss">Выключить</button>
+      <button type="button" class="ring__more" @click="snooze">Отложить на {{ ringing?.snoozeMinutes ?? 5 }} мин</button>
     </div>
     </template>
   </main>
@@ -87,6 +86,7 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin: 0 4px; /* звонок на весь экран, поля чуть шире: 28px */
   /* высота экрана за вычетом полей страницы: кнопки прижаты к низу */
   min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 56px);
   text-align: center;

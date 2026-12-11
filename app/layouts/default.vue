@@ -14,6 +14,7 @@ const hideNav = computed(() => route.meta.hideNav === true)
     <div class="shell__page">
       <slot />
     </div>
+    <SavedToast v-if="!hideNav" />
     <BottomNav v-if="!hideNav" />
   </div>
 </template>

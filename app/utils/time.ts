@@ -4,7 +4,7 @@ import type { DayPart } from './dayPart'
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 
 const GREETINGS: Record<DayPart, { title: string; phrase: string }> = {
-  morning: { title: 'Доброе утро', phrase: 'Ты уже молодец, что проснулась. Не спеши, сегодня можно мягко' },
+  morning: { title: 'Доброе утро', phrase: 'Доброе утро! Не спеши, сегодня можно мягко' },
   day: { title: 'Добрый день', phrase: 'Попей водички и расправь плечики' },
   evening: { title: 'Добрый вечер', phrase: 'Вечер — самое время замедлиться' },
   night: { title: 'Доброй ночи', phrase: 'Пора глазкам отдыхать' },

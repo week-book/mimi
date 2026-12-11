@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RepeatPreset } from '~/utils/alarms'
+
 // /alarm/new — создание, /alarm/<id> — редактирование
 definePageMeta({ hideNav: true })
 
@@ -16,6 +18,19 @@ const period = computed({
 })
 const dialText = (h: number) => String(h || 12)
 const periodText = (p: number) => (p ? 'PM' : 'AM')
+
+// Пресет выводится из дней. Выбранное «Свои» держится, пока человек сам не нажмёт другой пресет:
+// иначе дни недели пропали бы из-под пальца, как только получились бы «Будни».
+const custom = ref(presetFor(draft.days) === 'custom')
+const preset = computed(() => (custom.value ? 'custom' : presetFor(draft.days)))
+function pickPreset(value: RepeatPreset) {
+  custom.value = value === 'custom'
+  if (value !== 'custom') draft.days = [...PRESET_DAYS[value]]
+}
+const everyDay = () => (draft.days = WEEK_DAYS.map((d) => d.iso))
+
+const now = useNow()
+const when = computed(() => (now.value ? ringsAt(nextOccurrence(draft, now.value)!, now.value, hour12.value) : '\u00a0'))
 </script>
 
 <template>
@@ -41,8 +56,28 @@ const periodText = (p: number) => (p ? 'PM' : 'AM')
 
     <div class="field">
       <div class="field__label">Повтор</div>
-      <DayPicker v-model="draft.days" />
-      <p class="field__hint">{{ draft.days.length === 0 ? 'Без повтора: прозвенит один раз и выключится' : describeDays(draft.days) }}</p>
+      <div class="presets" role="group" aria-label="Повтор">
+        <button
+          v-for="p in REPEAT_PRESETS"
+          :key="p.value"
+          type="button"
+          data-feedback="chip"
+          class="preset"
+          :class="{ 'preset--on': preset === p.value }"
+          :aria-pressed="preset === p.value"
+          @click="pickPreset(p.value)"
+        >
+          {{ p.label }}
+        </button>
+      </div>
+      <template v-if="preset === 'custom'">
+        <div class="custom">
+          <span class="field__label">Дни недели</span>
+          <button type="button" data-feedback="chip" class="preset preset--all" :class="{ 'preset--on': draft.days.length === 7 }" :aria-pressed="draft.days.length === 7" @click="everyDay">Каждый день</button>
+        </div>
+        <DayPicker v-model="draft.days" />
+      </template>
+      <p class="field__when">{{ when }}</p>
     </div>
 
     <section class="row">
@@ -131,7 +166,27 @@ const periodText = (p: number) => (p ? 'PM' : 'AM')
 }
 .field__input::placeholder { color: #9a8aa8; font-weight: var(--fw-medium); }
 .field__input:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
-.field__hint { margin: 2px 0 0 6px; font-size: 13px; color: var(--c-muted); }
+.field__when { margin: 2px 0 0 6px; font-size: 14px; font-weight: var(--fw-black); color: var(--c-primary); }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--c-card);
+  box-shadow: 0 0 0 2px #eadff2 inset;
+  font-size: 13px;
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  color: var(--c-primary);
+  cursor: pointer;
+}
+.preset--on { background: var(--c-accent); box-shadow: none; color: #fff; font-weight: var(--fw-black); }
+.preset--all { flex: none; padding: 0 16px; }
+.preset:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
+.custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .row {
   display: flex;

@@ -63,7 +63,7 @@ test.describe('Ландшафтная ориентация', () => {
         'alarm-edit': 'Сохранить',
         calm: 'Начать',
         session: 'Отмена',
-        ring: 'Проснулась',
+        ring: 'Выключить',
       }
       if (primary[screen]) {
         const btn = page.getByRole('button', { name: primary[screen]! })
@@ -123,14 +123,8 @@ test.describe('Нижняя навигация', () => {
 })
 
 test.describe('Области нажатия не меньше 44×44', () => {
-  // ИЗВЕСТНЫЙ БАГ (находка Спринта 14): переключатель ToggleSwitch везде 50×30 px, а кнопки дней
-  // недели на узких экранах уже 44 px. Экраны с такими элементами помечены `fail`: когда
-  // область нажатия расширят (без изменения вида, например псевдоэлементом), Playwright сообщит,
-  // что тест «неожиданно прошёл», и пометку надо снять.
-  const KNOWN: ScreenName[] = ['alarms', 'alarm-new', 'alarm-edit', 'calm', 'settings']
   for (const screen of ALL_SCREENS) {
     test(`экран «${screen}»`, async ({ page }) => {
-      if (KNOWN.includes(screen) && !process.env.MIMI_STRICT_TAP) test.fail(true, 'переключатели 50×30 и узкие кнопки дней')
       await gotoScreen(page, screen)
       await settle(page)
       const small = await page.evaluate(() => {
@@ -210,6 +204,7 @@ test.describe('Увеличенный шрифт (приближение к си
             if (el.closest('[aria-hidden="true"]') || el.closest('svg') || el.closest('.wheel__list')) continue
             const cs = getComputedStyle(el)
             if (cs.textOverflow === 'ellipsis') continue // обрезка с многоточием задумана (длинные названия)
+            if (el.classList.contains('sr-only')) continue // текст только для скринридера: спрятан намеренно
             if (!el.textContent?.trim() || el.children.length > 0) continue
             if (['hidden', 'clip'].includes(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) {
               out.push(`${el.className}: ${el.scrollWidth} > ${el.clientWidth}`)

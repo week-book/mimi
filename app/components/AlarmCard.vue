@@ -10,15 +10,17 @@ const { clock, parts } = useAppSettings()
 const time = computed(() => clock(props.alarm.hour, props.alarm.minute))
 const shown = computed(() => parts(props.alarm.hour, props.alarm.minute))
 const title = computed(() => props.alarm.label || DEFAULT_ALARM_LABEL)
-const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days) : 'Выключен'))
+const now = useNow()
+const sub = computed(() => describeRepeat(props.alarm, now.value))
 </script>
 
 <template>
   <article class="alarm" :class="{ 'alarm--off': !alarm.enabled }">
-    <NuxtLink :to="`/alarm/${alarm.id}`" class="alarm__main" :aria-label="`Изменить будильник ${time} ${title}`">
+    <NuxtLink :to="`/alarm/${alarm.id}`" class="alarm__main">
       <span class="alarm__time">{{ shown.time }}<span v-if="shown.period" class="period"> {{ shown.period }}</span></span>
       <span class="alarm__title">{{ title }}</span>
       <span class="alarm__sub">{{ sub }}</span>
+      <span class="sr-only">, изменить будильник</span>
     </NuxtLink>
     <ToggleSwitch
       :model-value="alarm.enabled"
@@ -40,6 +42,7 @@ const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days)
   box-shadow: var(--shadow-card);
 }
 .alarm__main {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -48,6 +51,7 @@ const sub = computed(() => (props.alarm.enabled ? describeDays(props.alarm.days)
   text-decoration: none;
   border-radius: 12px;
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .alarm__main:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 4px; }
 .alarm__time {
   font-size: 38px;

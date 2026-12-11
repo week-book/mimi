@@ -6,14 +6,6 @@ import { test, expect, gotoScreen, settle, ALL_SCREENS } from './helpers/fixture
  * axe не видит, поэтому они проверены отдельными тестами ниже.
  */
 
-// ИЗВЕСТНЫЕ НАХОДКИ Спринта 14 (axe, одинаково на всех устройствах):
-//  - label-content-name-mismatch: у кнопок дней видимый текст «Пн», а aria-label «понедельник»; у карточки
-//    будильника и кнопки «Подъём» видимый текст не входит в aria-label (WCAG 2.5.3: голосовое управление);
-//  - color-contrast: белый текст на розовом (выбранный день) ниже 4.5:1.
-// Они попадают в отчёт аннотацией и не валят прогон; любое ДРУГОЕ нарушение валит. С MIMI_STRICT_A11Y=1
-// известные находки тоже становятся ошибкой (включить после исправления в Спринте 15).
-const KNOWN_AXE = new Set(['label-content-name-mismatch', 'color-contrast'])
-
 test.describe('axe: нарушения WCAG 2.1 A и AA', () => {
   for (const screen of ALL_SCREENS) {
     test(`экран «${screen}»`, async ({ page }, info) => {
@@ -21,14 +13,7 @@ test.describe('axe: нарушения WCAG 2.1 A и AA', () => {
       await settle(page)
       const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       await info.attach('axe', { body: JSON.stringify(result.violations, null, 2), contentType: 'application/json' })
-      const strict = !!process.env.MIMI_STRICT_A11Y
-      const known = result.violations.filter((v) => !strict && KNOWN_AXE.has(v.id))
-      for (const v of known) {
-        info.annotations.push({ type: `known-issue: ${v.id}`, description: `${v.nodes.length} шт.: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}` })
-      }
-      const summary = result.violations
-        .filter((v) => !known.includes(v))
-        .map(
+      const summary = result.violations.map(
         (v) => `${v.impact} · ${v.id}: ${v.help} (${v.nodes.length}) → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`,
       )
       expect(summary, 'нарушения доступности').toEqual([])

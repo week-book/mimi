@@ -2,6 +2,16 @@
 const { alarms, setEnabled } = useAlarms()
 const native = hasNativeAlarms()
 
+const now = useNow()
+const headline = computed(() => {
+  const next = now.value && findNext(alarms.value, now.value)
+  return next ? ringsIn(next.at, now.value!) : ''
+})
+const quiet = computed(() => {
+  if (!alarms.value.length) return 'Будильников пока нет'
+  return alarms.value.some((a) => a.enabled) ? '\u00a0' : 'Все будильники выключены'
+})
+
 // Включили будильник: заодно проверяем, что Android разрешил уведомления
 async function toggle(id: number, enabled: boolean) {
   setEnabled(id, enabled)
@@ -53,7 +63,7 @@ async function testRing() {
     <header class="alarms__head">
       <div>
         <h1 class="alarms__title">Будильники</h1>
-        <p class="alarms__sub">Мими разбудит тебя нежно</p>
+        <p class="alarms__sub" :class="{ 'alarms__sub--next': headline }">{{ headline || quiet }}</p>
       </div>
       <Mimi :size="76" alive />
     </header>
@@ -75,7 +85,8 @@ async function testRing() {
 
     <div v-else class="empty">
       <Mimi eyes="closed" :size="120" />
-      <p class="empty__text">Пока нет будильников.<br >Нажми «+», и Мими разбудит тебя мягко.</p>
+      <h2 class="empty__title">Здесь пока тихо</h2>
+      <p class="empty__text">Нажми «+» и выбери время, Мими разбудит тебя мягко</p>
     </div>
 
     <button v-if="native" type="button" class="alarms__test" :disabled="testing" @click="testRing">
@@ -89,9 +100,10 @@ async function testRing() {
 </template>
 
 <style scoped>
-.alarms__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.alarms__head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 18px; }
 .alarms__title { margin: 0; font-size: 30px; font-weight: var(--fw-black); color: var(--c-primary); }
 .alarms__sub { margin: 0; font-size: 15px; color: var(--c-muted); }
+.alarms__sub--next { font-weight: var(--fw-black); color: var(--c-primary); }
 
 .alarms__list { list-style: none; margin: 0; padding: 0 0 72px; display: flex; flex-direction: column; gap: 14px; }
 
@@ -121,6 +133,7 @@ async function testRing() {
 .notice__btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 
 .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 56px; text-align: center; }
+.empty__title { margin: 0; font-size: 20px; font-weight: var(--fw-black); color: var(--c-ink); }
 .empty__text { margin: 0; max-width: 28ch; line-height: 1.45; color: var(--c-muted); }
 
 .alarms__test {

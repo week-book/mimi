@@ -147,7 +147,7 @@ export async function gotoScreen(page: Page, name: ScreenName, opts: OpenOptions
   const start = name === 'home' ? '/' : name === 'alarms' || name.startsWith('alarm') ? '/alarm' : name === 'timer' ? '/timer' : '/calm'
   await openApp(page, start, { ...opts, storage })
   if (name === 'alarm-new') await page.getByRole('link', { name: 'Добавить будильник' }).click({ timeout: 8_000 })
-  if (name === 'alarm-edit') await page.getByRole('link', { name: /Изменить будильник 07:30/ }).click()
+  if (name === 'alarm-edit') await page.getByRole('link', { name: /07:30 .*изменить будильник/ }).click()
 }
 
 /** Шрифты загружены, а Мими и фон нарисованы: перед измерениями и скриншотами */

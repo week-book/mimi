@@ -123,7 +123,7 @@ h2 { margin: 0; font-size: 13px; color: var(--c-muted); }
   background: transparent; color: var(--c-ink); font: inherit; font-weight: 700;
 }
 .segment { flex: 1 1 auto; padding: 0 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
-.segment[aria-pressed='true'] { border-color: var(--c-accent); background: var(--c-pink-pale); color: var(--c-accent); }
+.segment[aria-pressed='true'] { border-color: var(--c-accent); background: var(--c-accent); color: #fff; }
 .add { cursor: pointer; border-style: dashed; color: var(--c-accent); }
 .search { padding: 0 18px; width: 100%; box-sizing: border-box; }
 .list { margin: 0; padding: 0; list-style: none; }

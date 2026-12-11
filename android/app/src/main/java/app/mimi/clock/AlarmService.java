@@ -33,8 +33,8 @@ import org.json.JSONObject;
 /**
  * Сам звонок. Работает как foreground-сервис, поэтому Android не убивает его, пока играет мелодия.
  *  - звук идёт по каналу будильника (USAGE_ALARM): громкость «Будильник», работает в режиме «Не беспокоить»;
- *  - уведомление с полноэкранным интентом открывает экран «Проснулась» поверх заблокированного экрана;
- *  - кнопки в уведомлении («Проснулась», «Ещё N минут») работают и на разблокированном телефоне;
+ *  - уведомление с полноэкранным интентом открывает экран звонка поверх заблокированного экрана;
+ *  - кнопки в уведомлении («Выключить», «Отложить на N мин») работают и на разблокированном телефоне;
  *  - через 10 минут без ответа звонок замолкает, остаётся уведомление «Пропущенный будильник».
  */
 public class AlarmService extends Service {
@@ -317,8 +317,8 @@ public class AlarmService extends Service {
                 .setAutoCancel(false)
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
-                .addAction(0, "Проснулась", serviceAction(ACTION_DISMISS, 11))
-                .addAction(0, "Ещё " + a.snoozeMinutes + " мин", serviceAction(ACTION_SNOOZE, 12))
+                .addAction(0, "Выключить", serviceAction(ACTION_DISMISS, 11))
+                .addAction(0, "Отложить на " + a.snoozeMinutes + " мин", serviceAction(ACTION_SNOOZE, 12))
                 .build();
     }
 

@@ -7,6 +7,7 @@ export function useAlarmEditor() {
   const router = useRouter()
   const { get, add, update, remove } = useAlarms()
   const melody = useAlarmMelody()
+  const toast = useSavedToast()
 
   const idParam = String(useRoute().params.id)
   const editingId = idParam === 'new' ? null : Number(idParam)
@@ -37,7 +38,11 @@ export function useAlarmEditor() {
     if (editingId === null) add(draft)
     else update(editingId, draft)
     feedback.success()
-    await ensureAlarmPermissions()
+    // без разрешения будильник не прозвенит, поэтому и обещать нечего: в списке будет подсказка
+    if (await ensureAlarmPermissions()) {
+      const now = new Date()
+      toast.show(ringsIn(nextOccurrence(draft, now)!, now))
+    }
     goBack()
   }
 

@@ -20,7 +20,7 @@ test('настройки: 12 часов на всех экранах, бараб
   await page.screenshot({ path: 'e2e/.shots/home.png' })
 
   await page.getByRole('link', { name: 'Будильник', exact: false }).first().click()
-  await page.getByRole('link', { name: /Изменить будильник 7:30 PM/ }).click()
+  await page.getByRole('link', { name: /7:30 ?PM.*изменить будильник/ }).click()
   const hours = page.getByRole('spinbutton', { name: 'Часы' })
   const period = page.getByRole('spinbutton', { name: 'AM или PM' })
   await expect(hours).toHaveAttribute('aria-valuetext', '7')
@@ -31,9 +31,9 @@ test('настройки: 12 часов на всех экранах, бараб
   await expect(period).toHaveAttribute('aria-valuetext', 'AM')
   await page.screenshot({ path: 'e2e/.shots/editor.png' })
   await page.getByRole('button', { name: 'Сохранить' }).click()
-  await expect(page.getByRole('link', { name: /Изменить будильник 7:30 AM/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /7:30 ?AM.*изменить будильник/ })).toBeVisible()
   await page.screenshot({ path: 'e2e/.shots/alarms.png' })
 
   await page.reload()
-  await expect(page.getByRole('link', { name: /Изменить будильник 7:30 AM/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /7:30 ?AM.*изменить будильник/ })).toBeVisible()
 })
