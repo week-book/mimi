@@ -2,6 +2,12 @@
 // Падающие лепестки сакуры для экрана сессии (SVG вместо эмодзи).
 // Набор фиксированный, как в макете: left — доля ширины в %, size — px,
 // отрицательная задержка раскидывает лепестки по экрану сразу при открытии.
+// settling: новые лепестки не появляются, летящие долетают и скрываются
+const props = defineProps<{ settling?: boolean }>()
+function onCycleEnd(e: AnimationEvent) {
+  if (props.settling) (e.target as SVGElement).style.visibility = 'hidden'
+}
+
 const PETAL = 'M12 2c5 4 7 10 0 20C5 12 7 6 12 2z'
 
 const petals = [
@@ -32,6 +38,7 @@ const petals = [
         animationDelay: p.delay + 's',
         animationDuration: p.duration + 's',
       }"
+      @animationiteration="onCycleEnd"
     >
       <path :d="PETAL" />
     </svg>

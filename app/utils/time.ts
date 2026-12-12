@@ -30,6 +30,14 @@ export function formatClock(hour: number, minute: number, hour12: boolean) {
 
 const cache = new Map<string, Intl.DateTimeFormat>()
 
+/** Сколько дышали, с точностью до 10 с: «5 мин», «3 мин 20 с», «40 с». Меньше 10 с не показываем */
+export function formatBreathed(ms: number) {
+  const total = Math.max(10, Math.round(ms / 10_000) * 10)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return [m && `${m} мин`, s && `${s} с`].filter(Boolean).join(' ')
+}
+
 /** Дата и часы в часовом поясе. Всегда 0..23: это числа для расчётов, а не текст для экрана */
 export function wallClock(d: Date, tz: string) {
   let f = cache.get(tz)

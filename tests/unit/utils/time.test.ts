@@ -1,3 +1,4 @@
+import { formatBreathed } from '~/utils/time'
 import { describe, expect, it } from 'vitest'
 import { formatDate, greetingFor, pad2, timeIn } from '../../../app/utils/time'
 
@@ -67,5 +68,11 @@ describe('timeIn', () => {
 describe('formatDate', () => {
   it('день недели, число и месяц по-русски', () => {
     expect(formatDate(at(12))).toBe('понедельник, 15 июня')
+  })
+})
+
+describe('formatBreathed', () => {
+  it('округляет до 10 с и не показывает ноль', () => {
+    expect([0, 34_000, 300_000, 304_000, 198_000].map(formatBreathed)).toEqual(['10 с', '30 с', '5 мин', '5 мин', '3 мин 20 с'])
   })
 })

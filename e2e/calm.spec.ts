@@ -33,17 +33,18 @@ test.describe('Сценарий «Покой»', () => {
     // перематываем до конца 5 минут и смотрим, какие фазы показывались после «время вышло»
     await page.clock.runFor(5 * 60_000 - 2_000)
     const seen: string[] = []
-    for (let i = 0; i < 80 && !seen.includes('Сессия завершена'); i++) {
+    for (let i = 0; i < 80 && !seen.includes('Хорошо подышали'); i++) {
       await page.clock.runFor(500)
       const t = (await title.textContent())!.trim()
       if (seen.at(-1) !== t) seen.push(t)
     }
     // мягко: не оборвали на вдохе или задержке, закончили после выдоха
-    expect(seen).toContain('Сессия завершена')
+    expect(seen).toContain('Хорошо подышали')
     expect(seen.at(-2)).toBe('Выдох')
 
     // через несколько секунд вернулись на «Покой», настройки на месте
-    await page.clock.runFor(7_000)
+    await expect(page.getByText('Возвращаемся на «Покой»')).toBeVisible()
+    await page.clock.runFor(7_500)
     await expect(page).toHaveURL(/\/calm$/)
     await expect(page.getByRole('group', { name: 'Длительность' }).getByRole('button', { name: '5 мин', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -52,6 +53,18 @@ test.describe('Сценарий «Покой»', () => {
     await openApp(page, '/calm')
     await page.getByRole('button', { name: 'Начать' }).click()
     await page.getByRole('button', { name: 'Отмена' }).click()
+    await expect(page).toHaveURL(/\/calm$/)
+  })
+
+  test('«Закончить» ведёт в тот же финал, «Начать» видна без прокрутки', async ({ page }) => {
+    await openApp(page, '/calm')
+    await expect(page.getByRole('button', { name: 'Начать' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'Начать' }).click()
+    await page.clock.runFor(10_000)
+    await page.getByRole('button', { name: 'Закончить' }).click()
+    await page.clock.runFor(9_000)
+    await expect(page.getByRole('heading', { name: 'Хорошо подышали' })).toBeVisible()
+    await page.clock.runFor(7_500)
     await expect(page).toHaveURL(/\/calm$/)
   })
 

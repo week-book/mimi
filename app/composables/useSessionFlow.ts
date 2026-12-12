@@ -1,10 +1,11 @@
 // Ход сессии дыхания: подготовка → сессия → пауза → мягкое завершение.
 // Вызывать нужно из setup страницы: внутри ставятся onMounted и onBeforeUnmount.
 const PREP_SECONDS = 5 // время устроиться поудобнее перед стартом
-const RETURN_SECONDS = 6 // сколько показываем «Сессия завершена», потом возвращаемся
+export const FINALE_MS = 7000 // финал целиком; последнюю секунду экран переходит в «Покой»
+const SMILE_AT_MS = 800 // в этот момент финала Мими улыбается
 
 // prep — готовимся, running — идёт, paused — пауза,
-// closing — время вышло, дышим до конца выдоха, done — «Сессия завершена»
+// closing — время вышло или нажали «Закончить», дышим до конца выдоха, done — финал «Хорошо подышали»
 type Stage = 'prep' | 'running' | 'paused' | 'closing' | 'done'
 
 export function useSessionFlow() {
@@ -56,7 +57,15 @@ export function useSessionFlow() {
   let prepId: ReturnType<typeof setInterval> | null = null
   let tickId: ReturnType<typeof setInterval> | null = null
   let returnId: ReturnType<typeof setTimeout> | null = null
+  let smileId: ReturnType<typeof setTimeout> | null = null
   let waitingForExhale = false
+
+  /* ---------- Сколько на самом деле дышали (без пауз) ---------- */
+  let breathedMs = 0
+  let runningSince = 0
+  const breathedLabel = ref('')
+  const smile = ref(false)
+  const softEnter = useState('calm-soft-enter', () => false) // «Покой» после финала проявляется плавно
 
   // Фаза дыхания сменилась. Реагируем сразу (flush: 'sync'), чтобы отсчёт и сигнал
   // не опаздывали, а заодно ловим момент, когда начался выдох перед концом сессии.
@@ -78,7 +87,8 @@ export function useSessionFlow() {
     if (prepId) clearInterval(prepId)
     if (tickId) clearInterval(tickId)
     if (returnId) clearTimeout(returnId)
-    prepId = tickId = returnId = null
+    if (smileId) clearTimeout(smileId)
+    prepId = tickId = returnId = smileId = null
     waitingForExhale = false
     timer.stop()
     breathing.stopBreathing()
@@ -107,12 +117,15 @@ export function useSessionFlow() {
 
   function beginSession() {
     stage.value = 'running'
-    timer.start(onTimeUp)
+    runningSince = Date.now()
+    timer.start(endBreathing)
     breathing.start()
   }
 
   function pause() {
     timer.pause()
+    if (stage.value !== 'running') return // время вышло как раз в момент паузы
+    breathedMs += Date.now() - runningSince
     breathing.stopBreathing()
     wakeLock.disable()
     stage.value = 'paused'
@@ -122,16 +135,17 @@ export function useSessionFlow() {
     const before = breathing.phase.value
     wakeLock.enable()
     stage.value = 'running'
-    timer.start(onTimeUp)
+    runningSince = Date.now()
+    timer.start(endBreathing)
     breathing.start()
     // после паузы цикл снова начинается со «Вдох». Если пауза была на вдохе, название
     // фазы не поменялось и watch выше не сработает, поэтому запускаем отсчёт вручную
     if (breathing.phase.value === before) onPhaseStart(breathing.phase.value)
   }
 
-  // Время сессии вышло (таймер уже сыграл колокольчик).
+  // Время вышло (колокольчик уже сыграл) или нажали «Закончить».
   // Не обрываем дыхание на вдохе или задержке: дожидаемся выдоха и заканчиваем после него.
-  function onTimeUp() {
+  function endBreathing() {
     stage.value = 'closing'
     if (breathing.active.value && breathing.phase.value !== 'Выдох') {
       waitingForExhale = true
@@ -141,17 +155,43 @@ export function useSessionFlow() {
   }
 
   function settleBreathing() {
-    breathing.requestGracefulStop(() => {
-      if (disposed) return
-      stage.value = 'done'
-      returnId = setTimeout(leave, RETURN_SECONDS * 1000)
-    })
+    breathing.requestGracefulStop(showFinale)
+  }
+
+  // Единый финал: для конца времени, «Закончить» и «Пропустить»
+  function showFinale() {
+    if (disposed || stage.value === 'done') return
+    if (stage.value !== 'paused') breathedMs += Date.now() - runningSince
+    stage.value = 'done' // раньше stopBreathing: он вызывает отложенный showFinale повторно
+    confirming.value = false
+    waitingForExhale = false
+    breathedLabel.value = formatBreathed(breathedMs)
+    timer.stop()
+    breathing.stopBreathing()
+    lofi.stop(2)
+    wakeLock.disable()
+    smileId = setTimeout(() => (smile.value = true), SMILE_AT_MS)
+    returnId = setTimeout(() => {
+      softEnter.value = true
+      void leave()
+    }, FINALE_MS)
+  }
+
+  /** «Закончить»: на ходу ждём конца выдоха, на паузе дышать уже нечего */
+  function finish() {
+    if (disposed) return
+    if (stage.value === 'paused') showFinale()
+    else if (stage.value === 'running') {
+      timer.stop()
+      endBreathing()
+    }
   }
 
   function onPrimary() {
     if (stage.value === 'running') pause()
     else if (stage.value === 'paused') resume()
-    else leave() // подготовка (отмена), завершение (пропустить / вернуться)
+    else if (stage.value === 'closing') showFinale() // «Пропустить» не ждёт конца выдоха
+    else if (stage.value === 'prep') leave() // «Отмена»
   }
 
   /* ---------- «Назад»: пауза и вопрос «Закончить сессию?» (макет «Сессия, подтверждение») ---------- */
@@ -198,7 +238,7 @@ export function useSessionFlow() {
   const title = computed(() => {
     if (stage.value === 'prep') return 'Устройтесь поудобнее'
     if (stage.value === 'paused') return 'Пауза'
-    if (stage.value === 'done') return 'Сессия завершена'
+    if (stage.value === 'done') return 'Хорошо подышали'
     return breathing.phase.value
   })
   const counter = computed(() => {
@@ -209,7 +249,7 @@ export function useSessionFlow() {
 
   const primaryLabel = computed(
     () =>
-      ({ prep: 'Отмена', running: 'Пауза', paused: 'Продолжить', closing: 'Пропустить', done: 'Вернуться' })[
+      ({ prep: 'Отмена', running: 'Пауза', paused: 'Продолжить', closing: 'Пропустить', done: '' })[
         stage.value
       ],
   )
@@ -220,7 +260,7 @@ export function useSessionFlow() {
         running: 'Сессия мягко дождётся конца выдоха и только потом закончится',
         paused: 'Сессия на паузе, время не идёт',
         closing: 'Дышим до конца выдоха',
-        done: 'Не спешите возвращаться',
+        done: '',
       })[stage.value],
   )
 
@@ -228,6 +268,8 @@ export function useSessionFlow() {
   // на задержке стоит. Длительность анимации = длительность фазы из настроек.
   const orbStyle = computed(() => {
     const label = breathing.phase.value
+    // в финале шар за 2 с успокаивается из того размера, в котором его застали
+    if (stage.value === 'done') return { transform: 'scale(1)', transitionDuration: '2s' }
     if (!live.value || !label) return { transform: 'scale(0.92)', transitionDuration: '0.8s' }
     if (label === 'Вдох') return { transform: 'scale(1.08)', transitionDuration: `${breathing.config.inhale}s` }
     if (label === 'Выдох') return { transform: 'scale(0.92)', transitionDuration: `${breathing.config.exhale}s` }
@@ -274,7 +316,9 @@ export function useSessionFlow() {
     ambientChip,
     cueChip,
     onPrimary,
-    leave,
+    finish,
+    smile,
+    breathedLabel,
     confirming,
     continueSession,
   }
