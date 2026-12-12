@@ -18,6 +18,11 @@ describe('resolveBack: карта «Назад» из макета', () => {
     expect(resolveBack('/ring')).toEqual({ type: 'stay' })
   })
 
+  it('звонок таймера тоже: закрывается только «Готово» и «Ещё раз»', () => {
+    expect(resolveBack('/timer-ring')).toEqual({ type: 'stay' })
+    expect(resolveBack('/timer-ring/')).toEqual({ type: 'stay' })
+  })
+
   it('сессия без своего обработчика ведёт на «Покой»', () => {
     expect(resolveBack('/session')).toEqual({ type: 'go', to: '/calm' })
   })
@@ -34,7 +39,7 @@ describe('resolveBack: карта «Назад» из макета', () => {
   })
 
   it('выход возможен только с «Часов»: ни один другой известный путь не даёт exit', () => {
-    for (const p of ['/alarm', '/alarm/new', '/timer', '/calm', '/session', '/ring', '/settings']) {
+    for (const p of ['/alarm', '/alarm/new', '/timer', '/timer-ring', '/calm', '/session', '/ring', '/settings']) {
       expect(resolveBack(p).type).not.toBe('exit')
     }
   })

@@ -99,6 +99,15 @@ describe('useRinger: applyNative (Android сообщил статус)', () => {
     expect(ringer.ringing.value).toBeNull()
   })
 
+  it('звонок таймера экран будильника не трогает: ни открывает, ни закрывает', async () => {
+    const { ringer } = await fresh()
+    ringer.applyNative({ ringing: true, kind: 'timer', id: 2147483647, label: 'Таймер' })
+    expect(ringer.ringing.value).toBeNull()
+    ringer.applyNative({ ringing: true, id: 3 })
+    ringer.applyNative({ ringing: false, kind: 'timer' }) // таймер замолчал, будильник звонит
+    expect(ringer.ringing.value).toMatchObject({ alarmId: 3 })
+  })
+
   it('«звонит» без id считается тишиной', async () => {
     const { ringer } = await fresh()
     ringer.applyNative({ ringing: true, id: 3 })

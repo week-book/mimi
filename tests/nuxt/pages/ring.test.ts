@@ -13,6 +13,8 @@ const cap = vi.hoisted(() => ({
     snooze: vi.fn(),
     getRinging: vi.fn(),
     leaveApp: vi.fn(),
+    setTimer: vi.fn(),
+    cancelTimer: vi.fn(),
     consumeFired: vi.fn(),
     addListener: vi.fn(),
   },
@@ -38,7 +40,7 @@ beforeEach(() => {
   cap.plugin.consumeFired.mockReset().mockResolvedValue({ ids: [] })
   cap.plugin.sync.mockReset().mockResolvedValue({ count: 0 })
   cap.plugin.addListener.mockReset().mockResolvedValue({ remove: vi.fn() })
-  for (const fn of [cap.plugin.dismiss, cap.plugin.snooze, cap.plugin.leaveApp]) fn.mockReset().mockResolvedValue(undefined)
+  for (const fn of [cap.plugin.dismiss, cap.plugin.snooze, cap.plugin.leaveApp, cap.plugin.setTimer, cap.plugin.cancelTimer]) fn.mockReset().mockResolvedValue(undefined)
 })
 
 afterEach(() => {

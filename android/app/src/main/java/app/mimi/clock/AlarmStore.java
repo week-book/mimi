@@ -34,6 +34,10 @@ final class AlarmStore {
     private static final String K_SNOOZE = "snooze"; // JSON-объект {"id": момент_в_мс} отложенных звонков
     private static final String K_FIRED = "fired"; // JSON-массив id одноразовых, о которых приложение ещё не знает
 
+    private static final String K_TIMER = "timer"; // JSON-объект {"endAt": момент_в_мс, "seconds": срок} или пусто
+    /** Свой код запроса для таймера: коды будильников id*2 и id*2+1 с ним не пересекаются */
+    private static final int TIMER_REQUEST = -7;
+
     private static final String K_HOUR12 = "hour12"; // формат времени для уведомлений
 
     private AlarmStore() {}
@@ -116,6 +120,47 @@ final class AlarmStore {
         }
         prefs(c).edit().putString(K_FIRED, "[]").apply();
         return arr;
+    }
+
+    /* ---------- таймер ---------- */
+
+    /** Ставит таймер на конечный момент (мс от эпохи). Прежний таймер заменяется: он один. */
+    static synchronized void setTimer(Context c, long endAt, int seconds) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("endAt", endAt);
+            o.put("seconds", seconds);
+        } catch (JSONException e) {
+            return;
+        }
+        prefs(c).edit().putString(K_TIMER, o.toString()).apply();
+        if (endAt > System.currentTimeMillis()) setClock(c, TIMER_REQUEST, Alarm.TIMER_ID, true, endAt);
+        else cancelClock(c, TIMER_REQUEST);
+    }
+
+    /** Снимает таймер, если он ещё не сработал */
+    static synchronized void cancelTimer(Context c) {
+        prefs(c).edit().remove(K_TIMER).apply();
+        cancelClock(c, TIMER_REQUEST);
+    }
+
+    /** Таймер из хранилища: {endAt, seconds} или null */
+    private static JSONObject loadTimer(Context c) {
+        try {
+            String raw = prefs(c).getString(K_TIMER, null);
+            return raw == null ? null : new JSONObject(raw);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** После перезагрузки телефона: будильник таймера пропал вместе со всеми, ставим заново, если время ещё не вышло */
+    private static void scheduleTimer(Context c, long now) {
+        JSONObject t = loadTimer(c);
+        if (t == null) return;
+        long endAt = t.optLong("endAt", 0);
+        if (endAt > now) setClock(c, TIMER_REQUEST, Alarm.TIMER_ID, true, endAt);
+        else cancelTimer(c); // время вышло, пока телефон был выключен: не звоним задним числом
     }
 
     /* ---------- синхронизация с приложением ---------- */
@@ -212,6 +257,8 @@ final class AlarmStore {
             snoozeChanged = true;
         }
         if (snoozeChanged) saveSnooze(c, snooze);
+
+        scheduleTimer(c, now);
     }
 
     /**
@@ -250,6 +297,12 @@ final class AlarmStore {
      * Заодно ставит следующее срабатывание повторяющегося и «закрывает» одноразовый.
      */
     static synchronized Alarm onFired(Context c, int id, boolean wasSnooze) {
+        if (id == Alarm.TIMER_ID) {
+            JSONObject t = loadTimer(c);
+            if (t == null) return null; // таймер сняли или сбросили, пока будильник ехал
+            prefs(c).edit().remove(K_TIMER).apply();
+            return Alarm.timer(t.optInt("seconds", 0));
+        }
         List<Alarm> list = load(c);
         Alarm a = id == Alarm.TEST_ID ? Alarm.test() : findIn(list, id);
         if (a == null) return null;

@@ -41,6 +41,8 @@ public class MimiAlarmPlugin extends Plugin {
         JSObject o = new JSObject();
         Alarm a = AlarmService.ringing;
         o.put("ringing", a != null);
+        // без звонка это про последний закончившийся: приложение решает, чей экран закрыть
+        o.put("kind", a != null ? (a.isTimer() ? "timer" : "alarm") : AlarmService.lastRingKind);
         if (a != null) {
             o.put("id", a.id);
             o.put("label", a.label);
@@ -109,6 +111,23 @@ public class MimiAlarmPlugin extends Plugin {
         if (activity instanceof MainActivity) {
             activity.runOnUiThread(() -> ((MainActivity) activity).leaveApp());
         }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setTimer(PluginCall call) {
+        Long endAt = call.getLong("endAt");
+        if (endAt == null) {
+            call.reject("Не указан конечный момент таймера");
+            return;
+        }
+        AlarmStore.setTimer(getContext(), endAt, Math.max(0, call.getInt("seconds", 0)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cancelTimer(PluginCall call) {
+        AlarmStore.cancelTimer(getContext());
         call.resolve();
     }
 

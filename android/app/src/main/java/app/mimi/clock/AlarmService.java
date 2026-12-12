@@ -67,6 +67,8 @@ public class AlarmService extends Service {
     static volatile boolean ringIntentSeen = false;
     /** Для последнего закончившегося звонка: приложение вынес на экран сам звонок */
     static volatile boolean lastRingOpenedApp = false;
+    /** Чем звонил последний звонок: «alarm» или «timer». Приложение по этому решает, чей экран закрывать. */
+    static volatile String lastRingKind = "alarm";
 
     /** Звонит прямо сейчас, и приложение открыл он сам, а не человек */
     static boolean openedApp() {
@@ -96,7 +98,8 @@ public class AlarmService extends Service {
         }
         if (ACTION_SNOOZE.equals(action)) {
             Alarm a = ringing;
-            if (a != null) {
+            // у таймера «отложить» нет: «Ещё раз» делает приложение
+            if (a != null && !a.isTimer()) {
                 AlarmStore.scheduleSnooze(this, a.id, System.currentTimeMillis() + a.snoozeMinutes * 60_000L);
             }
             stopRinging(false);
@@ -131,6 +134,7 @@ public class AlarmService extends Service {
         appWasOpenAtStart = MainActivity.isResumed();
         ringIntentSeen = false;
         lastRingOpenedApp = false;
+        lastRingKind = a.isTimer() ? "timer" : "alarm";
         ringing = a;
         startedAt = SystemClock.elapsedRealtime();
 
@@ -304,19 +308,26 @@ public class AlarmService extends Service {
     }
 
     private Notification buildRingNotification(Alarm a) {
-        String title = a.label == null || a.label.isEmpty() ? "Будильник" : a.label;
         PendingIntent open = openApp(true);
-        return new NotificationCompat.Builder(this, CHANNEL_RING)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_RING)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
-                .setContentTitle(title)
-                .setContentText(clock(a) + " · Пора вставать")
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setContentIntent(open)
-                .setFullScreenIntent(open, true)
+                .setFullScreenIntent(open, true);
+        if (a.isTimer()) {
+            // «Ещё раз» есть только на экране приложения: перезапуск таймера ведёт приложение
+            return b.setContentTitle("Таймер")
+                    .setContentText("Время вышло · " + TimerText.duration(a.timerSeconds))
+                    .addAction(0, "Готово", serviceAction(ACTION_DISMISS, 11))
+                    .build();
+        }
+        String title = a.label == null || a.label.isEmpty() ? "Будильник" : a.label;
+        return b.setContentTitle(title)
+                .setContentText(clock(a) + " · Пора вставать")
                 .addAction(0, "Выключить", serviceAction(ACTION_DISMISS, 11))
                 .addAction(0, "Отложить на " + a.snoozeMinutes + " мин", serviceAction(ACTION_SNOOZE, 12))
                 .build();
@@ -328,8 +339,10 @@ public class AlarmService extends Service {
             if (!nm.areNotificationsEnabled()) return;
             Notification n = new NotificationCompat.Builder(this, CHANNEL_MISSED)
                     .setSmallIcon(R.drawable.ic_stat_alarm)
-                    .setContentTitle("Пропущенный будильник")
-                    .setContentText(clock(a) + (a.label == null || a.label.isEmpty() ? "" : " · " + a.label))
+                    .setContentTitle(a.isTimer() ? "Пропущенный таймер" : "Пропущенный будильник")
+                    .setContentText(a.isTimer()
+                            ? TimerText.duration(a.timerSeconds)
+                            : clock(a) + (a.label == null || a.label.isEmpty() ? "" : " · " + a.label))
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setContentIntent(openApp(false))
                     .setAutoCancel(true)

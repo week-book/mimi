@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeStorage, type FakeStorage } from '../helpers/fakeStorage'
 import { newAlarmDraft, rawAlarms, resetAlarms, useAlarms } from '~/composables/useAlarms'
+import { resetCountdown, useCountdown } from '~/composables/useCountdown'
 import { resetSettings, useSettings } from '~/composables/useSettings'
 
 // Функции сброса нужны тестам, которые не хотят каждый раз делать vi.resetModules() и динамический import:
@@ -13,6 +14,7 @@ beforeEach(() => {
   ls = installFakeStorage()
   resetAlarms()
   resetSettings()
+  resetCountdown()
 })
 
 afterEach(() => {
@@ -103,5 +105,29 @@ describe('resetSettings', () => {
     ls.clear()
     resetSettings()
     expect(useSettings().settings.breath).toEqual({ preset: '4-4', inhale: 4, hold: 0, exhale: 4 })
+  })
+})
+
+describe('resetCountdown', () => {
+  it('возвращает таймер к «выбран» и пяти минутам, хранилище не трогает', () => {
+    const t = useCountdown()
+    t.selected.value = 900
+    t.start()
+    resetCountdown()
+    expect(useCountdown().status.value).toBe('running') // хранилище прочитано заново: таймер был запущен
+    resetCountdown()
+    ls.clear()
+    expect(useCountdown().status.value).toBe('idle')
+    expect(useCountdown().selected.value).toBe(300)
+  })
+
+  it('тесты не влияют друг на друга: первый запускает', () => {
+    useCountdown().start()
+    expect(useCountdown().status.value).toBe('running')
+    ls.clear()
+  })
+
+  it('тесты не влияют друг на друга: второй видит «выбран»', () => {
+    expect(useCountdown().status.value).toBe('idle')
   })
 })

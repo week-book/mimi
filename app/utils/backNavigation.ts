@@ -12,7 +12,7 @@ export function resolveBack(path: string): BackAction {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path
   if (p === '/') return { type: 'exit' }
   // звонок закрывается только своими кнопками, «Назад» его не закрывает
-  if (p === '/ring') return { type: 'stay' }
+  if (p === '/ring' || p === '/timer-ring') return { type: 'stay' }
   // редактор будильника: как «Отмена», несохранённое не записывается
   if (p.startsWith('/alarm/')) return { type: 'go', to: '/alarm' }
   if (TABS.includes(p)) return { type: 'go', to: '/' }

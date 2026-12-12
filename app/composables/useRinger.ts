@@ -41,6 +41,8 @@ export function useRinger() {
 
   /** Android сообщил, звонит ли что-то сейчас */
   function applyNative(info: RingingInfo) {
+    // таймер звонит тем же сервисом, но его экраном ведёт useCountdown (useCountdownRuntime)
+    if (info.kind === 'timer') return
     if (info.ringing && info.id !== undefined) {
       ringing.value = {
         alarmId: info.id,

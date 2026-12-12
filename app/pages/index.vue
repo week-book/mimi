@@ -17,6 +17,21 @@ const until = computed(() => {
   const text = next.value?.until ?? ''
   return text.startsWith('через ') ? ['через', text.slice(6)] : [text]
 })
+
+// Работающий таймер: строка под будильником, ведёт на вкладку «Таймер». Таймер один, поэтому и строка одна.
+const countdown = useCountdown()
+const timerRow = computed(() => {
+  const st = countdown.state.value
+  if (st.status !== 'running' && st.status !== 'paused') return null
+  const left = formatRemaining(countdown.remaining(now.value?.getTime() ?? Date.now()))
+  return {
+    title: st.status === 'paused' ? 'Таймер на паузе' : 'Таймер идёт',
+    total: `из ${formatDuration(Math.round(st.totalMs / 1000))}`,
+    left,
+    label: `Таймер, ${st.status === 'paused' ? 'на паузе, ' : ''}осталось ${left}`,
+    percent: Math.round(countdown.progress(now.value?.getTime() ?? Date.now()) * 100),
+  }
+})
 </script>
 
 <template>
@@ -49,6 +64,16 @@ const until = computed(() => {
       </div>
       <NuxtLink v-else-if="next" to="/alarm/new" class="next__add">Завести</NuxtLink>
     </section>
+
+    <NuxtLink v-if="timerRow" to="/timer" class="next next--timer" :aria-label="timerRow.label">
+      <svg class="next__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="13.5" r="6.5" /><path d="M12 10.5V13.5l2 1.5M9.5 3.5h5M12 3.5V7" /></svg>
+      <div class="next__text">
+        <div class="next__label">{{ timerRow.title }}</div>
+        <div class="next__when">{{ timerRow.total }}</div>
+      </div>
+      <div class="next__left">{{ timerRow.left }}</div>
+      <span class="next__bar" aria-hidden="true"><span class="next__fill" :style="{ width: `${timerRow.percent}%` }" /></span>
+    </NuxtLink>
 
     <WorldClocks class="home__world" />
   </main>
@@ -115,6 +140,11 @@ const until = computed(() => {
 .next__label { font-size: 12px; font-weight: var(--fw-bold); color: var(--c-muted); }
 .next__when { font-size: 16px; font-weight: var(--fw-black); color: var(--c-ink); }
 .next__until { flex: none; text-align: right; font-size: 14px; font-weight: var(--fw-black); color: var(--c-primary); }
+.next--timer { position: relative; overflow: hidden; padding-bottom: 10px; text-decoration: none; }
+.next--timer:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
+.next__left { flex: none; font-size: 26px; font-weight: var(--fw-black); color: var(--c-primary); font-variant-numeric: tabular-nums; }
+.next__bar { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 4px; border-radius: 2px; background: var(--c-pink-pale); }
+.next__fill { display: block; height: 4px; border-radius: 2px; background: var(--c-accent); }
 .next__add {
   flex: none;
   display: flex;
