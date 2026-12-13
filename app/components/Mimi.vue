@@ -5,7 +5,6 @@
  * Использование:
  *   <Mimi />                         открытые глаза, 130px, покачивается
  *   <Mimi eyes="closed" :size="64" />
- *   <Mimi night :bob="false" />      ночная шёрстка (экран «Сон»)
  *   <Mimi alive />                   настроение по времени суток + реагирует на нажатия
  *   <Mimi mood="yawny" />            настроение задано руками
  *
@@ -18,12 +17,12 @@ const props = withDefaults(
   defineProps<{
     eyes?: 'open' | 'closed'
     size?: number | string // число = px, строка = любая CSS-единица
-    night?: boolean
     bob?: boolean
     mood?: MimiMood | null
+    smile?: boolean // широкая улыбка (финал сессии)
     alive?: boolean // true: настроение берётся из времени суток, нажатия вызывают реакции
   }>(),
-  { eyes: 'open', size: 130, night: false, bob: true, mood: null, alive: false },
+  { eyes: 'open', size: 130, bob: true, mood: null, alive: false, smile: false },
 )
 
 const dimension = computed(() =>
@@ -113,7 +112,6 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
       class="mimi"
       :class="[
         {
-          'mimi--night': night,
           'anim-bob': bob && currentMood !== 'asleep',
           'mimi--slow': currentMood === 'sleepy' || currentMood === 'yawny',
           'mimi--hop': currentMood === 'lively' && bob,
@@ -164,6 +162,7 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
       <!-- ротик: улыбка, зевок или хихиканье -->
       <ellipse v-if="yawning" cx="60" cy="87" rx="5" ry="6.5" class="mimi__yawn" />
       <path v-else-if="reaction === 'giggle'" d="M52 82q8 10 16 0z" class="mimi__ink" />
+      <path v-else-if="smile" d="M50 81q10 12 20 0" class="mimi__line mimi__smile" stroke-width="3" />
       <path v-else d="M54 83q6 6 12 0" class="mimi__line" stroke-width="3" />
     </svg>
 
@@ -186,10 +185,6 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
   display: block;
   flex: none;
 }
-.mimi--night {
-  --mimi-fur: var(--c-night-fur);
-  --mimi-ear: var(--c-night-ear);
-}
 
 .mimi__fur { fill: var(--mimi-fur); }
 .mimi__ear { fill: var(--mimi-ear); }
@@ -199,6 +194,8 @@ const lively = computed(() => currentMood.value === 'lively' && !eyesShut.value)
 .mimi__nose { fill: var(--c-pink); }
 .mimi__line { fill: none; stroke: var(--c-ink); stroke-linecap: round; }
 .mimi__yawn { fill: var(--c-ink); }
+.mimi__smile { animation: mimi-smile 0.4s ease-out; }
+@keyframes mimi-smile { from { opacity: 0.2; } }
 
 /* сонная: покачивание медленнее, уши чуть опущены */
 .mimi--slow.anim-bob { animation-duration: 6s; }

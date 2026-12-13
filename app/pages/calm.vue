@@ -5,10 +5,14 @@ const { settings, durationOptions, duration, breathOptions, breathChoice, inhale
   useCalmSettings()
 const { listening, listen } = useCuePreview()
 const { ambientOn, volume, begin } = useCalmAmbient()
+
+const softEnter = useState('calm-soft-enter', () => false)
+const fadeIn = softEnter.value // пришли из финала сессии
+softEnter.value = false
 </script>
 
 <template>
-  <main class="calm">
+  <main class="calm" :class="{ 'calm--enter': fadeIn }">
     <header class="calm__head">
       <div>
         <h1 class="calm__title">Покой</h1>
@@ -58,12 +62,19 @@ const { ambientOn, volume, begin } = useCalmAmbient()
       </div>
     </SettingCard>
 
-    <button type="button" class="calm__start" @click="begin">Начать</button>
+    <div class="dock-fade" aria-hidden="true" />
+    <div class="dock">
+      <button type="button" class="calm__start" @click="begin">Начать</button>
+    </div>
   </main>
 </template>
 
 <style scoped>
-.calm { display: flex; flex-direction: column; gap: 12px; }
+.calm { display: flex; flex-direction: column; gap: 12px; padding-bottom: 96px; }
+.calm--enter > :not(.dock, .dock-fade) { animation: calm-enter 0.5s ease-out; }
+@keyframes calm-enter { from { opacity: 0; } }
+/* при переходе по Tab элемент не должен оставаться под закреплённой кнопкой */
+.calm :deep(:is(button, input)) { scroll-margin-bottom: 190px; }
 
 .calm__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .calm__title { margin: 0; font-size: 30px; font-weight: var(--fw-black); color: var(--c-primary); }
@@ -97,9 +108,28 @@ const { ambientOn, volume, begin } = useCalmAmbient()
 .calm__volume { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .calm__volume-label { flex: none; font-size: 13px; font-weight: var(--fw-bold); color: var(--c-muted); }
 
+/* «Начать» закреплена над нижней панелью, под ней затухание (как «Старт» на «Таймере») */
+.dock-fade {
+  position: fixed;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(200px + env(safe-area-inset-bottom)); /* до самого низа: под панелью карточки не просвечивают */
+  background: linear-gradient(180deg, rgba(255, 225, 236, 0), rgba(255, 225, 236, 0.96) 62px);
+  pointer-events: none;
+}
+.dock {
+  position: fixed;
+  z-index: 5;
+  left: max(var(--space-page), calc((100vw - 432px) / 2));
+  right: max(var(--space-page), calc((100vw - 432px) / 2));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  display: flex;
+}
 .calm__start {
+  flex: 1;
   min-height: 60px;
-  margin-top: 4px;
   border: 0;
   border-radius: 30px;
   background: var(--c-accent);
@@ -110,6 +140,5 @@ const { ambientOn, volume, begin } = useCalmAmbient()
   cursor: pointer;
   transition: transform 0.1s;
 }
-.calm__start:active { transform: scale(0.98); }
 .calm__start:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 </style>

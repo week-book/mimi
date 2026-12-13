@@ -10,6 +10,8 @@ import java.util.Calendar;
 final class Alarm {
     /** Служебный id для кнопки «Проверить звонок»: такого будильника в списке нет */
     static final int TEST_ID = 0;
+    /** Служебный id таймера: он звонит тем же сервисом, но в списке будильников его нет (id там не больше 2 млрд) */
+    static final int TIMER_ID = Integer.MAX_VALUE;
 
     final int id;
     final int hour;
@@ -25,6 +27,8 @@ final class Alarm {
     long oneShotAt = 0;
     /** Одноразовый уже прозвенел (приложение об этом ещё не узнало) */
     boolean fired = false;
+    /** Только у таймера: на сколько секунд он был поставлен (для текста «Время вышло · 10 мин») */
+    int timerSeconds = 0;
 
     Alarm(int id, int hour, int minute, String label, int[] days, boolean enabled, boolean gentle, int snoozeMinutes) {
         this.id = id;
@@ -52,6 +56,7 @@ final class Alarm {
                 o.optInt("snoozeMinutes", 10));
         a.oneShotAt = o.optLong("oneShotAt", 0);
         a.fired = o.optBoolean("fired", false);
+        a.timerSeconds = o.optInt("timerSeconds", 0);
         return a;
     }
 
@@ -69,6 +74,7 @@ final class Alarm {
         o.put("snoozeMinutes", snoozeMinutes);
         o.put("oneShotAt", oneShotAt);
         o.put("fired", fired);
+        o.put("timerSeconds", timerSeconds);
         return o;
     }
 
@@ -77,6 +83,19 @@ final class Alarm {
         Calendar c = Calendar.getInstance();
         return new Alarm(TEST_ID, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), "Проверка звонка",
                 new int[0], true, false, 5);
+    }
+
+    /** Звонок таймера: без дней, без отложить, мелодия сразу на полной громкости */
+    static Alarm timer(int seconds) {
+        Calendar c = Calendar.getInstance();
+        Alarm a = new Alarm(TIMER_ID, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), "Таймер",
+                new int[0], true, false, 0);
+        a.timerSeconds = seconds;
+        return a;
+    }
+
+    boolean isTimer() {
+        return id == TIMER_ID;
     }
 
     boolean isOneShot() {

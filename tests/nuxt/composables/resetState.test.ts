@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeStorage, type FakeStorage } from '../helpers/fakeStorage'
 import { newAlarmDraft, rawAlarms, resetAlarms, useAlarms } from '~/composables/useAlarms'
+import { resetCountdown, useCountdown } from '~/composables/useCountdown'
 import { resetSettings, useSettings } from '~/composables/useSettings'
-import { resetSleep, useSleep } from '~/composables/useSleep'
 
 // Функции сброса нужны тестам, которые не хотят каждый раз делать vi.resetModules() и динамический import:
 // модульное состояние (`state`, `loaded`) возвращается к исходному, хранилище читается заново.
@@ -14,7 +14,7 @@ beforeEach(() => {
   ls = installFakeStorage()
   resetAlarms()
   resetSettings()
-  resetSleep()
+  resetCountdown()
 })
 
 afterEach(() => {
@@ -108,34 +108,26 @@ describe('resetSettings', () => {
   })
 })
 
-describe('resetSleep', () => {
-  it('возвращает значения из макета', () => {
-    const { sleep, update } = useSleep()
-    update({ bedHour: 1, bedMinute: 5, wakeHour: 9, wakeMinute: 45, reminderOn: false, leadMinutes: 60 })
+describe('resetCountdown', () => {
+  it('возвращает таймер к «выбран» и пяти минутам, хранилище не трогает', () => {
+    const t = useCountdown()
+    t.selected.value = 900
+    t.start()
+    resetCountdown()
+    expect(useCountdown().status.value).toBe('running') // хранилище прочитано заново: таймер был запущен
+    resetCountdown()
     ls.clear()
-    resetSleep()
-    expect({ ...sleep }).toEqual({
-      bedHour: 22,
-      bedMinute: 30,
-      wakeHour: 7,
-      wakeMinute: 30,
-      reminderOn: true,
-      leadMinutes: 30,
-    })
+    expect(useCountdown().status.value).toBe('idle')
+    expect(useCountdown().selected.value).toBe(300)
   })
 
-  it('следующий useSleep() читает хранилище заново', () => {
-    useSleep().update({ bedHour: 23 })
-    resetSleep()
-    expect(useSleep().sleep.bedHour).toBe(23)
+  it('тесты не влияют друг на друга: первый запускает', () => {
+    useCountdown().start()
+    expect(useCountdown().status.value).toBe('running')
+    ls.clear()
   })
 
-  it('тот же объект: уже взятые ссылки видят сброс', () => {
-    const { sleep, update } = useSleep()
-    update({ reminderOn: false })
-    ls.clear()
-    resetSleep()
-    expect(useSleep().sleep).toBe(sleep)
-    expect(sleep.reminderOn).toBe(true)
+  it('тесты не влияют друг на друга: второй видит «выбран»', () => {
+    expect(useCountdown().status.value).toBe('idle')
   })
 })

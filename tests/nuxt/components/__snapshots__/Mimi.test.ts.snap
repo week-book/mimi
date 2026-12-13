@@ -127,21 +127,3 @@ exports[`Mimi: снимки рисунка по настроениям > нас�
   <path d="M54 83q6 6 12 0" class="mimi__line" stroke-width="3"></path>
 </svg>"
 `;
-
-exports[`Mimi: снимки рисунка по настроениям > ночная шёрстка 1`] = `
-"<svg class="mimi mimi--night" style="width: 130px; height: 130px;" viewBox="0 0 120 120" role="img" aria-label="Зайка Мими">
-  <!-- уши -->
-  <g class="mimi__ears">
-    <ellipse cx="40" cy="30" rx="12" ry="26" class="mimi__fur"></ellipse>
-    <ellipse cx="80" cy="30" rx="12" ry="26" class="mimi__fur" transform="rotate(8 80 30)"></ellipse>
-    <ellipse cx="40" cy="32" rx="6" ry="17" class="mimi__ear"></ellipse>
-    <ellipse cx="80" cy="32" rx="6" ry="17" class="mimi__ear" transform="rotate(8 80 32)"></ellipse>
-  </g><!-- голова и щёчки -->
-  <circle cx="60" cy="72" r="42" class="mimi__fur"></circle>
-  <circle cx="34" cy="82" r="8" class="mimi__cheek"></circle>
-  <circle cx="86" cy="82" r="8" class="mimi__cheek"></circle><!-- глаза -->
-  <path d="M39 68q7 7 14 0M67 68q7 7 14 0" class="mimi__line" stroke-width="3.5"></path><!-- носик -->
-  <ellipse cx="60" cy="77" rx="3.5" ry="2.5" class="mimi__nose"></ellipse><!-- ротик: улыбка, зевок или хихиканье -->
-  <path d="M54 83q6 6 12 0" class="mimi__line" stroke-width="3"></path>
-</svg>"
-`;

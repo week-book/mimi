@@ -2,22 +2,30 @@
 // Экран сессии дыхания. Ход сессии (этапы, таймеры, пауза, завершение) живёт в useSessionFlow.
 definePageMeta({ bg: 'session', hideNav: true })
 
-const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, segments, activeKey, ambientChip, cueChip, onPrimary, leave } =
+const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, segments, activeKey, ambientChip, cueChip, onPrimary, finish, smile, breathedLabel, confirming, continueSession } =
   useSessionFlow()
+
+// вопрос «Закончить сессию?» открылся: фокус на безопасную кнопку, чтобы клавиатура и читалка экрана начинали с неё
+const continueBtn = ref<HTMLButtonElement | null>(null)
+watch(confirming, async (open) => {
+  if (!open) return
+  await nextTick()
+  continueBtn.value?.focus()
+})
 </script>
 
 <template>
-  <div class="session">
-    <FallingPetals />
+  <div class="session" :class="{ 'session--done': stage === 'done' }">
+    <FallingPetals :settling="stage === 'done'" />
 
-    <main class="session__body">
+    <main class="session__body" :inert="confirming">
       <header class="session__top">
         <span class="session__top-label">Осталось</span>
         <span class="session__pill" role="timer">{{ timer.display.value }}</span>
       </header>
 
       <div class="session__phase">
-        <h1 class="session__title" :class="{ 'session__title--long': title.length > 9 }">
+        <h1 v-if="stage !== 'done'" class="session__title" :class="{ 'session__title--long': title.length > 9 }">
           {{ title }}
         </h1>
         <p class="session__count">{{ counter }}&nbsp;</p>
@@ -26,7 +34,7 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
       <div class="session__orbwrap">
         <div class="session__halo">
           <div class="session__orb" :style="orbStyle">
-            <Mimi eyes="closed" size="min(130px, 43cqmin)" />
+            <Mimi eyes="closed" :smile="smile" size="min(130px, 43cqmin)" />
           </div>
         </div>
       </div>
@@ -52,13 +60,33 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
 
       <div class="session__actions">
         <button type="button" class="btn btn--primary" @click="onPrimary">{{ primaryLabel }}</button>
-        <button v-if="stage === 'running' || stage === 'paused'" type="button" class="btn btn--light" @click="leave">
+        <button v-if="stage === 'running' || stage === 'paused'" type="button" class="btn btn--light" @click="finish">
           Закончить
         </button>
       </div>
 
       <p class="session__hint" aria-live="polite">{{ hint }}</p>
+
+      <div v-if="stage === 'done'" class="finale" role="status">
+        <div class="finale__result">
+          <h1 class="finale__title">Хорошо подышали</h1>
+          <p class="finale__time">{{ breathedLabel }}</p>
+        </div>
+        <p class="finale__back">Возвращаемся на «Покой»</p>
+      </div>
     </main>
+
+    <div v-if="confirming" class="confirm">
+      <div class="confirm__scrim" aria-hidden="true" />
+      <div class="confirm__card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title" class="confirm__title">Закончить сессию?</h2>
+        <p id="confirm-text" class="confirm__text">Дыхание на паузе. Можно продолжить с того же места.</p>
+        <div class="confirm__actions">
+          <button ref="continueBtn" type="button" class="confirm__btn confirm__btn--primary" @click="continueSession">Продолжить</button>
+          <button type="button" class="confirm__btn confirm__btn--light" @click="finish">Закончить</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -169,7 +197,6 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
   cursor: pointer;
   transition: transform 0.1s;
 }
-.btn:active { transform: scale(0.98); }
 .btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 .btn--primary { flex: 1; background: var(--c-accent); color: #fff; box-shadow: var(--shadow-button); }
 .btn--light { flex: none; padding: 0 26px; background: var(--c-card); color: var(--c-primary); }
@@ -180,4 +207,67 @@ const { timer, stage, phaseSeq, title, counter, primaryLabel, hint, orbStyle, se
 @media (prefers-reduced-motion: reduce) {
   .seg__fill { animation-duration: 0.01s !important; }
 }
+/* финал (макет «Сессия, финал»): всё, кроме шара, тает, шар остаётся на месте */
+.session__top, .session__phase, .session__strip, .session__chips, .session__actions, .session__hint {
+  transition: opacity 0.6s, visibility 0.6s;
+}
+.session--done :is(.session__top, .session__phase, .session__strip, .session__chips, .session__actions, .session__hint) {
+  opacity: 0;
+  visibility: hidden;
+}
+.finale { position: absolute; left: 0; right: 0; bottom: 0; height: 210px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+.finale__result { animation: finale-up 0.6s ease-out 2s both; }
+.finale__title { margin: 0; font-size: 36px; line-height: 1.15; font-weight: var(--fw-black); color: var(--c-primary); }
+.finale__time { margin: 10px 0 0; font-size: 20px; font-weight: var(--fw-bold); color: var(--c-ink); }
+.finale__back { margin: 0 0 16px; font-size: 14px; font-weight: var(--fw-bold); color: var(--c-muted); animation: finale-up 0.6s ease-out 2.4s both; }
+/* 6-7 с: переход на «Покой» — поверх проступает его фон */
+.session--done::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: var(--bg-calm);
+  animation: finale-fade 1s ease-in 6s both;
+}
+@keyframes finale-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes finale-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* «Уменьшить движение»: без масштаба и сдвига, только прозрачность */
+@media (prefers-reduced-motion: reduce) {
+  .session--done .session__orb { transition: none !important; }
+  .finale__result, .finale__back { animation-name: finale-fade; }
+}
+
+/* вопрос «Закончить сессию?» (макет «Сессия, подтверждение») */
+.confirm { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.confirm__scrim { position: absolute; inset: 0; background: rgba(90, 42, 68, 0.5); }
+.confirm__card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px 24px;
+  background: var(--c-card);
+  border-radius: 30px;
+  box-shadow: 0 16px 40px rgba(90, 42, 68, 0.25);
+}
+.confirm__title { margin: 0; font-size: 26px; font-weight: var(--fw-black); color: var(--c-ink); }
+.confirm__text { margin: 8px 0 20px; font-size: 16px; font-weight: var(--fw-bold); line-height: 1.35; color: var(--c-hint); }
+.confirm__actions { display: flex; flex-direction: column; gap: 12px; }
+.confirm__btn {
+  min-height: 56px;
+  border: 0;
+  border-radius: 28px;
+  font-size: 18px;
+  font-weight: var(--fw-black);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.confirm__btn:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
+.confirm__btn--primary { background: var(--c-accent); color: #fff; box-shadow: var(--shadow-button); }
+.confirm__btn--light { background: var(--c-card-tint); color: var(--c-primary); }
 </style>

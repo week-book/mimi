@@ -54,11 +54,6 @@ describe('Mimi: снимки рисунка по настроениям', () => 
     expect(markup(w)).toMatchSnapshot()
   })
 
-  it('ночная шёрстка', async () => {
-    const w = await mountMimi({ mood: 'asleep', night: true, bob: false })
-    expect(markup(w)).toMatchSnapshot()
-  })
-
   it('без настроения (открытые глаза)', async () => {
     const w = await mountMimi()
     expect(markup(w)).toMatchSnapshot()
@@ -127,11 +122,6 @@ describe('Mimi: поведение по настроению', () => {
       expect(w.find('.mimi__eyes').exists()).toBe(false)
       expect(w.find('.mimi__eyes--sleepy').exists()).toBe(false)
     }
-  })
-
-  it('night добавляет класс ночной шёрстки', async () => {
-    expect(svg(await mountMimi()).classes()).not.toContain('mimi--night')
-    expect(svg(await mountMimi({ night: true })).classes()).toContain('mimi--night')
   })
 
   it('size: число даёт px, строка уходит как есть', async () => {

@@ -42,6 +42,10 @@ export async function scaleText(page: Page, factor: number) {
     }
     const observer = new MutationObserver(schedule)
     document.addEventListener('DOMContentLoaded', () => {
+      // с `transition: font-size` размер читался бы посреди перехода и умножался повторно
+      const still = document.createElement('style')
+      still.textContent = '*, *::before, *::after { transition: none !important; }'
+      document.head.append(still)
       apply()
       observer.observe(document.documentElement, { subtree: true, childList: true })
     })

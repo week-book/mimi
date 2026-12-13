@@ -98,7 +98,6 @@ export const SCREENS = [
   { name: 'alarms', path: '/alarm', heading: 'Будильники' },
   { name: 'alarm-new', path: '/alarm/new', heading: 'Новый будильник' },
   { name: 'calm', path: '/calm', heading: 'Покой' },
-  { name: 'sleep', path: '/sleep', heading: 'Сон' },
 ] as const
 
 export { base as test, expect }
@@ -107,7 +106,7 @@ export { base as test, expect }
 /* Экраны для проходов «на каждом экране и каждом размере»             */
 /* ------------------------------------------------------------------ */
 
-export type ScreenName = 'home' | 'alarms' | 'alarm-new' | 'alarm-edit' | 'calm' | 'sleep' | 'session' | 'ring'
+export type ScreenName = 'home' | 'alarms' | 'alarm-new' | 'alarm-edit' | 'timer' | 'calm' | 'session' | 'ring' | 'settings'
 
 /** Несколько будильников, чтобы список был длинным и нижняя навигация могла закрыть последний */
 export const MANY_ALARMS = alarmsStorage(
@@ -139,10 +138,16 @@ export async function gotoScreen(page: Page, name: ScreenName, opts: OpenOptions
     await page.waitForURL(/\/session$/)
     return
   }
-  const start = name === 'home' ? '/' : name === 'alarms' || name.startsWith('alarm') ? '/alarm' : name === 'calm' ? '/calm' : '/sleep'
+  if (name === 'settings') {
+    await openApp(page, '/', opts)
+    await page.getByRole('link', { name: 'Настройки' }).click()
+    await page.waitForURL(/\/settings$/)
+    return
+  }
+  const start = name === 'home' ? '/' : name === 'alarms' || name.startsWith('alarm') ? '/alarm' : name === 'timer' ? '/timer' : '/calm'
   await openApp(page, start, { ...opts, storage })
   if (name === 'alarm-new') await page.getByRole('link', { name: 'Добавить будильник' }).click({ timeout: 8_000 })
-  if (name === 'alarm-edit') await page.getByRole('link', { name: /Изменить будильник 07:30/ }).click()
+  if (name === 'alarm-edit') await page.getByRole('link', { name: /07:30 .*изменить будильник/ }).click()
 }
 
 /** Шрифты загружены, а Мими и фон нарисованы: перед измерениями и скриншотами */
@@ -152,5 +157,5 @@ export async function settle(page: Page) {
 }
 
 /** Экраны, где есть нижняя навигация */
-export const NAV_SCREENS: ScreenName[] = ['home', 'alarms', 'calm', 'sleep']
-export const ALL_SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'calm', 'sleep', 'session', 'ring']
+export const NAV_SCREENS: ScreenName[] = ['home', 'alarms', 'timer', 'calm']
+export const ALL_SCREENS: ScreenName[] = ['home', 'alarms', 'alarm-new', 'alarm-edit', 'timer', 'calm', 'session', 'ring', 'settings']

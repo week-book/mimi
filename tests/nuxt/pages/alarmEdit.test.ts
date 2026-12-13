@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   melody: { stop: vi.fn(), toggle: vi.fn(), start: vi.fn() },
 }))
 const playing = ref(false)
+const sounds = await vi.hoisted(async () => (await import('../helpers/fakeSounds')).makeFakeSounds())
+mockNuxtImport('useUiSounds', () => () => sounds)
 mockNuxtImport('navigateTo', () => h.navigate)
 mockNuxtImport('ensureAlarmPermissions', () => h.permissions)
 mockNuxtImport('useAlarmMelody', () => () => ({ ...h.melody, playing }))
@@ -87,6 +89,18 @@ describe('правка будильника: новый', () => {
     expect(h.router.replace).toHaveBeenCalledWith('/alarm')
   })
 
+  it('«Сохранить»: один звук success, без tap', async () => {
+    const w = await open()
+    document.body.appendChild(w.element) // клик должен дойти до слушателя отклика на document
+    sounds.success.mockClear()
+    sounds.tap.mockClear()
+    await btn(w, 'Сохранить')!.trigger('click')
+    await flush()
+    expect(sounds.success).toHaveBeenCalledTimes(1)
+    expect(sounds.tap).not.toHaveBeenCalled()
+    w.element.remove()
+  })
+
   it('если есть куда вернуться, уходит назад по истории, а не заменяет страницу', async () => {
     historyLength = 3
     const w = await open()
@@ -104,11 +118,36 @@ describe('правка будильника: новый', () => {
     expect(h.permissions).not.toHaveBeenCalled()
   })
 
-  it('подсказка про повтор: без дней «прозвенит один раз»', async () => {
+  it('пресет меняет дни, «Свои» не схлопывается, «Каждый день» выбирает все', async () => {
     const w = await open()
-    expect(w.find('.field__hint').text()).toContain(
-      newAlarmDraft().days.length === 0 ? 'Без повтора: прозвенит один раз и выключится' : '',
-    )
+    const pressed = () => w.findAll('.preset[aria-pressed="true"]').map((p) => p.text())
+    expect(pressed()).toEqual(['Будни'])
+    expect(w.find('.days').exists()).toBe(false)
+    await btn(w, 'Свои')!.trigger('click')
+    expect(pressed()).toEqual(['Свои']) // дни всё ещё Пн–Пт
+    await btn(w, 'Каждый день')!.trigger('click')
+    expect(w.findAll('.day--on')).toHaveLength(7)
+    await btn(w, 'Выходные')!.trigger('click')
+    expect(w.find('.days').exists()).toBe(false)
+    expect(pressed()).toEqual(['Выходные'])
+  })
+
+  it('после сохранения готовит подтверждение, через 4 секунды убирает', async () => {
+    const w = await open()
+    await btn(w, 'Сохранить')!.trigger('click')
+    await flush()
+    expect(useSavedToast().message.value).toMatch(/^Прозвенит /)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(useSavedToast().message.value).toBe('')
+  })
+
+  it('без разрешения на уведомления подтверждения нет', async () => {
+    useSavedToast().hide()
+    h.permissions.mockResolvedValue(false)
+    const w = await open()
+    await btn(w, 'Сохранить')!.trigger('click')
+    await flush()
+    expect(useSavedToast().message.value).toBe('')
   })
 })
 
