@@ -120,7 +120,7 @@ onBeforeUnmount(() => clearTimeout(byeTimer))
 .ring__date::first-letter { text-transform: uppercase; }
 .ring__time {
   margin-top: 6px;
-  font-size: 84px;
+  font-size: min(84px, 24vw);
   font-weight: var(--fw-black);
   line-height: 1;
   color: var(--c-primary);

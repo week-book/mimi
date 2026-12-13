@@ -100,7 +100,7 @@ async function testRing() {
 </template>
 
 <style scoped>
-.alarms__head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 18px; }
+.alarms__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 16px 0 18px; }
 .alarms__title { margin: 0; font-size: 30px; font-weight: var(--fw-black); color: var(--c-primary); }
 .alarms__sub { margin: 0; font-size: 15px; color: var(--c-muted); }
 .alarms__sub--next { font-weight: var(--fw-black); color: var(--c-primary); }

@@ -24,6 +24,7 @@ const hideNav = computed(() => route.meta.hideNav === true)
   position: relative;
   min-height: 100dvh;
   isolation: isolate;
+  overflow-x: clip; /* декор (свечение, шар) не должен давать горизонтальный скролл */
 }
 .shell__page {
   max-width: 480px;

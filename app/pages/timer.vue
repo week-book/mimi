@@ -129,7 +129,7 @@ const subtitle = computed(() => (picking.value ? 'Сколько отсчита�
 
 .card { background: var(--c-card); border-radius: 24px; box-shadow: var(--shadow-card); padding: 12px 16px; }
 
-.picker__cols, .picker__wheels { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; gap: 4px; }
+.picker__cols, .picker__wheels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 4px; }
 .picker__label { font-size: 13px; font-weight: var(--fw-black); letter-spacing: 0.4px; text-transform: uppercase; color: var(--c-muted); }
 /* три барабана должны влезать и в экран 320px */
 .picker__wheels :deep(.wheel) { width: min(92px, 100%); }
