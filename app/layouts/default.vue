@@ -1,20 +1,21 @@
 <script setup lang="ts">
 const route = useRoute()
-// страница выбирает фон через definePageMeta({ bg: 'calm' | 'night' | 'session' | 'ring' })
+// страница выбирает фон через definePageMeta({ bg: 'calm' | 'session' | 'ring' })
 const variant = computed(
-  () => (route.meta.bg as 'day' | 'calm' | 'night' | 'session' | 'ring' | undefined) ?? 'day',
+  () => (route.meta.bg as 'day' | 'calm' | 'session' | 'ring' | undefined) ?? 'day',
 )
 // и может спрятать нижнюю навигацию через definePageMeta({ hideNav: true }) (экран сессии)
 const hideNav = computed(() => route.meta.hideNav === true)
 </script>
 
 <template>
-  <div class="shell" :class="{ 'shell--night': variant === 'night', 'shell--bare': hideNav }">
+  <div class="shell" :class="{ 'shell--bare': hideNav }">
     <AppBackground :variant="variant" />
     <div class="shell__page">
       <slot />
     </div>
-    <BottomNav v-if="!hideNav" :night="variant === 'night'" />
+    <SavedToast v-if="!hideNav" />
+    <BottomNav v-if="!hideNav" />
   </div>
 </template>
 
@@ -23,6 +24,7 @@ const hideNav = computed(() => route.meta.hideNav === true)
   position: relative;
   min-height: 100dvh;
   isolation: isolate;
+  overflow-x: clip; /* декор (свечение, шар) не должен давать горизонтальный скролл */
 }
 .shell__page {
   max-width: 480px;
@@ -33,5 +35,4 @@ const hideNav = computed(() => route.meta.hideNav === true)
 }
 /* без нижней навигации место под неё не нужно */
 .shell--bare .shell__page { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
-.shell--night { color: var(--c-night-text-soft); }
 </style>

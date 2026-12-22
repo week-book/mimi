@@ -383,10 +383,10 @@ describe('useUiSounds', () => {
     const s = await freshUiSounds()
     s.enabled.value = false
     await flush()
-    expect(ls.peek('mimi:uisounds:v1')).toBe('off')
+    expect(ls.peek('mimi:settings:v1')).toContain('"sounds":false')
     s.enabled.value = true
     await flush()
-    expect(ls.peek('mimi:uisounds:v1')).toBe('on')
+    expect(ls.peek('mimi:settings:v1')).toContain('"sounds":true')
   })
 
   it('хранилище бросает исключение на записи: не падаем', async () => {
@@ -443,6 +443,36 @@ describe('useUiSounds', () => {
     ctxs()[0]!.state = 'suspended'
     s.tap()
     expect(ctxs()[0]!.resume).toHaveBeenCalledTimes(1)
+  })
+
+  it('tick не чаще раза в 60 мс', async () => {
+    const s = await freshUiSounds()
+    s.tick()
+    s.tick()
+    await vi.advanceTimersByTimeAsync(59)
+    s.tick()
+    expect(oscCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    s.tick()
+    expect(oscCount()).toBe(2)
+  })
+
+  it('select: один звук, success: два; контекст тот же', async () => {
+    const s = await freshUiSounds()
+    s.select()
+    expect(oscCount()).toBe(1)
+    s.success()
+    expect(oscCount()).toBe(3)
+    expect(ctxs()).toHaveLength(1)
+  })
+
+  it('выключены: tick, select и success молчат', async () => {
+    ls.seed('mimi:uisounds:v1', 'off')
+    const s = await freshUiSounds()
+    s.tick()
+    s.select()
+    s.success()
+    expect(ctxs()).toHaveLength(0)
   })
 
   it('без Web Audio не падает', async () => {

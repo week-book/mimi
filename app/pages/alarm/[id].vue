@@ -1,8 +1,36 @@
 <script setup lang="ts">
+import type { RepeatPreset } from '~/utils/alarms'
+
 // /alarm/new — создание, /alarm/<id> — редактирование
 definePageMeta({ hideNav: true })
 
 const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDelete, askDelete } = useAlarmEditor()
+
+// В 12-часовом виде два барабана вместо одного (12, 1…11 и AM/PM). Будильник по-прежнему хранится в 0..23.
+const { hour12 } = useAppSettings()
+const dialHour = computed({
+  get: () => draft.hour % 12,
+  set: (h: number) => (draft.hour = h + (draft.hour >= 12 ? 12 : 0)),
+})
+const period = computed({
+  get: () => (draft.hour >= 12 ? 1 : 0),
+  set: (p: number) => (draft.hour = (draft.hour % 12) + p * 12),
+})
+const dialText = (h: number) => String(h || 12)
+const periodText = (p: number) => (p ? 'PM' : 'AM')
+
+// Пресет выводится из дней. Выбранное «Свои» держится, пока человек сам не нажмёт другой пресет:
+// иначе дни недели пропали бы из-под пальца, как только получились бы «Будни».
+const custom = ref(presetFor(draft.days) === 'custom')
+const preset = computed(() => (custom.value ? 'custom' : presetFor(draft.days)))
+function pickPreset(value: RepeatPreset) {
+  custom.value = value === 'custom'
+  if (value !== 'custom') draft.days = [...PRESET_DAYS[value]]
+}
+const everyDay = () => (draft.days = WEEK_DAYS.map((d) => d.iso))
+
+const now = useNow()
+const when = computed(() => (now.value ? ringsAt(nextOccurrence(draft, now.value)!, now.value, hour12.value) : '\u00a0'))
 </script>
 
 <template>
@@ -13,10 +41,12 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
       <span class="edit__spacer" aria-hidden="true" />
     </header>
 
-    <section class="time" aria-label="Время">
-      <TimeWheel v-model="draft.hour" :max="24" label="Часы" />
+    <section class="time" :class="{ 'time--12': hour12 }" aria-label="Время">
+      <TimeWheel v-if="hour12" key="h12" v-model="dialHour" :max="12" label="Часы" :format="dialText" />
+      <TimeWheel v-else key="h24" v-model="draft.hour" :max="24" label="Часы" />
       <span class="time__colon" aria-hidden="true">:</span>
       <TimeWheel v-model="draft.minute" :max="60" label="Минуты" />
+      <TimeWheel v-if="hour12" v-model="period" :max="2" :loop="false" label="AM или PM" :format="periodText" />
     </section>
 
     <div class="field">
@@ -26,8 +56,28 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
 
     <div class="field">
       <div class="field__label">Повтор</div>
-      <DayPicker v-model="draft.days" />
-      <p class="field__hint">{{ draft.days.length === 0 ? 'Без повтора: прозвенит один раз и выключится' : describeDays(draft.days) }}</p>
+      <div class="presets" role="group" aria-label="Повтор">
+        <button
+          v-for="p in REPEAT_PRESETS"
+          :key="p.value"
+          type="button"
+          data-feedback="chip"
+          class="preset"
+          :class="{ 'preset--on': preset === p.value }"
+          :aria-pressed="preset === p.value"
+          @click="pickPreset(p.value)"
+        >
+          {{ p.label }}
+        </button>
+      </div>
+      <template v-if="preset === 'custom'">
+        <div class="custom">
+          <span class="field__label">Дни недели</span>
+          <button type="button" data-feedback="chip" class="preset preset--all" :class="{ 'preset--on': draft.days.length === 7 }" :aria-pressed="draft.days.length === 7" @click="everyDay">Каждый день</button>
+        </div>
+        <DayPicker v-model="draft.days" />
+      </template>
+      <p class="field__when">{{ when }}</p>
     </div>
 
     <section class="row">
@@ -63,7 +113,7 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
       {{ confirmDelete ? 'Точно удалить?' : 'Удалить будильник' }}
     </button>
 
-    <button type="button" class="save" @click="save">Сохранить</button>
+    <button type="button" class="save" data-feedback="none" @click="save">Сохранить</button>
   </main>
 </template>
 
@@ -94,6 +144,9 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
 }
+/* три колонки должны влезать в экран 320px */
+.time--12 .wheel { width: 72px; }
+.time--12 .wheel:last-child :deep(.wheel__item--on) { font-size: 32px; }
 .time__colon { margin-top: -2px; font-size: 48px; font-weight: var(--fw-black); color: var(--c-primary); }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -113,7 +166,27 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
 }
 .field__input::placeholder { color: #9a8aa8; font-weight: var(--fw-medium); }
 .field__input:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
-.field__hint { margin: 2px 0 0 6px; font-size: 13px; color: var(--c-muted); }
+.field__when { margin: 2px 0 0 6px; font-size: 14px; font-weight: var(--fw-black); color: var(--c-primary); }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--c-card);
+  box-shadow: 0 0 0 2px #eadff2 inset;
+  font-size: 13px;
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  color: var(--c-primary);
+  cursor: pointer;
+}
+.preset--on { background: var(--c-accent); box-shadow: none; color: #fff; font-weight: var(--fw-black); }
+.preset--all { flex: none; padding: 0 16px; }
+.preset:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
+.custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .row {
   display: flex;
@@ -173,7 +246,6 @@ const { editingId, draft, snooze, snoozeOptions, melody, goBack, save, confirmDe
   cursor: pointer;
   transition: transform 0.1s;
 }
-.save:active { transform: scale(0.98); }
 .save:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 3px; }
 .edit__cancel:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; border-radius: 12px; }
 </style>

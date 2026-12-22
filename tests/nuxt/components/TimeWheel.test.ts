@@ -220,3 +220,26 @@ describe('TimeWheel: клавиатура и клик', () => {
     }
   })
 })
+
+describe('TimeWheel: короткий список без кольца (AM/PM)', () => {
+  const mountPeriod = (value: number) =>
+    mountSuspended(TimeWheel, {
+      props: { modelValue: value, max: 2, loop: false, label: 'AM или PM', format: (v: number) => (v ? 'PM' : 'AM') },
+    })
+
+  it('две строки, без повторов', async () => {
+    const w = await mountPeriod(1)
+    expect(w.findAll('.wheel__item').map((i) => i.text())).toEqual(['AM', 'PM'])
+    expect(w.get('[role="spinbutton"]').attributes('aria-valuetext')).toBe('PM')
+  })
+
+  it.each([
+    [0, 'ArrowUp', 'AM'],
+    [1, 'ArrowDown', 'PM'],
+  ])('на краю (%i, %s) значение не уходит по кругу', async (value, key, text) => {
+    const w = await mountPeriod(value)
+    await w.get('[role="spinbutton"]').trigger('keydown', { key })
+    expect(w.get('.wheel__item--on').text()).toBe(text)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+  })
+})

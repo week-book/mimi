@@ -235,7 +235,7 @@ export function useLofi() {
     fadeGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2)
   }
 
-  function stop() {
+  function stop(fadeSeconds = 0.8) {
     if (!playing.value || !ctx || !fadeGain) return
     playing.value = false
     if (schedulerId) clearInterval(schedulerId)
@@ -243,7 +243,7 @@ export function useLofi() {
     const now = ctx.currentTime
     fadeGain.gain.cancelScheduledValues(now)
     fadeGain.gain.setValueAtTime(fadeGain.gain.value, now)
-    fadeGain.gain.linearRampToValueAtTime(0, now + 0.8)
+    fadeGain.gain.linearRampToValueAtTime(0, now + fadeSeconds)
 
     if (crackleSource) {
       const src = crackleSource
@@ -253,7 +253,7 @@ export function useLofi() {
         } catch {
           // источник уже остановлен
         }
-      }, 900)
+      }, fadeSeconds * 1000 + 100)
       crackleSource = null
     }
   }

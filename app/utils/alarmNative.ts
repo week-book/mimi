@@ -1,6 +1,7 @@
 // Связь списка будильников с Android: расписание, разрешения, статус.
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { Alarm } from '~/types'
+import { uses12h } from './appSettings'
 import { hasNativeAlarms, MimiAlarm } from './mimiAlarm'
 
 /** Отправляет список в нативный слой. Вне Android ничего не делает. */
@@ -8,6 +9,7 @@ export async function syncNativeAlarms(alarms: Alarm[]): Promise<void> {
   if (!hasNativeAlarms()) return
   try {
     await MimiAlarm.sync({
+      hour12: uses12h(),
       alarms: JSON.stringify(
         alarms.map((a) => ({
           id: a.id,

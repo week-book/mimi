@@ -41,12 +41,17 @@ public class MimiAlarmPlugin extends Plugin {
         JSObject o = new JSObject();
         Alarm a = AlarmService.ringing;
         o.put("ringing", a != null);
+        // без звонка это про последний закончившийся: приложение решает, чей экран закрыть
+        o.put("kind", a != null ? (a.isTimer() ? "timer" : "alarm") : AlarmService.lastRingKind);
         if (a != null) {
             o.put("id", a.id);
             o.put("label", a.label);
             o.put("hour", a.hour);
             o.put("minute", a.minute);
             o.put("snoozeMinutes", a.snoozeMinutes);
+            o.put("openedByRing", AlarmService.openedApp());
+        } else {
+            o.put("openedByRing", AlarmService.lastRingOpenedApp);
         }
         return o;
     }
@@ -59,7 +64,8 @@ public class MimiAlarmPlugin extends Plugin {
         if (AlarmService.ringing == null) {
             Activity activity = p.getActivity();
             if (activity instanceof MainActivity) {
-                activity.runOnUiThread(() -> ((MainActivity) activity).setRingMode(false));
+                final boolean keep = AlarmService.lastRingOpenedApp;
+                activity.runOnUiThread(() -> ((MainActivity) activity).endRingMode(keep));
             }
         }
     }
@@ -72,6 +78,7 @@ public class MimiAlarmPlugin extends Plugin {
     @PluginMethod
     public void sync(PluginCall call) {
         try {
+            AlarmStore.setHour12(getContext(), Boolean.TRUE.equals(call.getBoolean("hour12", false)));
             int count = AlarmStore.sync(getContext(), call.getString("alarms", "[]"));
             JSObject r = new JSObject();
             r.put("count", count);
@@ -95,6 +102,32 @@ public class MimiAlarmPlugin extends Plugin {
     @PluginMethod
     public void snooze(PluginCall call) {
         sendToService(AlarmService.ACTION_SNOOZE);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void leaveApp(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) {
+            activity.runOnUiThread(() -> ((MainActivity) activity).leaveApp());
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setTimer(PluginCall call) {
+        Long endAt = call.getLong("endAt");
+        if (endAt == null) {
+            call.reject("Не указан конечный момент таймера");
+            return;
+        }
+        AlarmStore.setTimer(getContext(), endAt, Math.max(0, call.getInt("seconds", 0)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cancelTimer(PluginCall call) {
+        AlarmStore.cancelTimer(getContext());
         call.resolve();
     }
 

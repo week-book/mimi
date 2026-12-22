@@ -11,7 +11,7 @@ async function openNew(page: Page) {
 test.describe('Сценарий «Будильники»', () => {
   test('создать → в списке → перезагрузка → изменить → выключить → удалить', async ({ page }) => {
     await openApp(page, '/alarm')
-    await expect(page.getByText('Пока нет будильников.')).toBeVisible()
+    await expect(page.getByText('Здесь пока тихо')).toBeVisible()
 
     // создаём: время и дни по умолчанию (07:30, будни), своё название
     await page.getByRole('link', { name: 'Добавить будильник' }).click()
@@ -32,9 +32,10 @@ test.describe('Сценарий «Будильники»', () => {
     await expect(page.getByRole('article')).toContainText('Зарядка')
 
     // изменить: открыть, поменять название и дни, сохранить
-    await page.getByRole('link', { name: /Изменить будильник 07:30 Зарядка/ }).click()
+    await page.getByRole('link', { name: /07:30 Зарядка.*изменить будильник/ }).click()
     await expect(page.getByRole('heading', { name: 'Будильник', exact: true })).toBeVisible()
     await page.getByLabel('Название').fill('Йога')
+    await page.getByRole('button', { name: 'Свои' }).click()
     await page.getByRole('button', { name: 'суббота' }).click()
     await page.getByRole('button', { name: 'Сохранить' }).click()
     await expect(page.getByRole('article')).toContainText('Йога')
@@ -50,12 +51,12 @@ test.describe('Сценарий «Будильники»', () => {
     await expect(page.getByRole('switch', { name: 'Будильник 07:30 Йога' })).toHaveAttribute('aria-checked', 'false')
 
     // удалить: в два нажатия
-    await page.getByRole('link', { name: /Изменить будильник/ }).click()
+    await page.getByRole('link', { name: /изменить будильник/ }).click()
     await page.getByRole('button', { name: 'Удалить будильник' }).click()
     await expect(page.getByRole('button', { name: 'Точно удалить?' })).toBeVisible()
     await page.getByRole('button', { name: 'Точно удалить?' }).click()
     await expect(page).toHaveURL(/\/alarm$/)
-    await expect(page.getByText('Пока нет будильников.')).toBeVisible()
+    await expect(page.getByText('Здесь пока тихо')).toBeVisible()
   })
 
   test('барабан: стрелки меняют время, значение доходит до списка', async ({ page }) => {

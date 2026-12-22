@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { saveAppSettings } from '~/utils/appSettings'
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import AlarmCard from '~/components/AlarmCard.vue'
 import type { Alarm } from '~/types'
@@ -27,6 +28,9 @@ function alarm(over: Partial<Alarm> = {}): Alarm {
 }
 
 const mountCard = (a: Alarm) => mountSuspended(AlarmCard, { props: { alarm: a } })
+
+// в тестовом окружении системная локаль en-US (12 часов), а здесь проверяется 24-часовой вид
+beforeAll(() => saveAppSettings({ timeFormat: '24' }))
 
 describe('AlarmCard: что показывает', () => {
   it('время с нулями впереди', async () => {
@@ -60,13 +64,13 @@ describe('AlarmCard: что показывает', () => {
   })
 
   it('без дней: «Один раз», все семь дней: «Каждый день»', async () => {
-    expect((await mountCard(alarm({ days: [] }))).find('.alarm__sub').text()).toBe('Один раз')
+    expect((await mountCard(alarm({ days: [] }))).find('.alarm__sub').text()).toMatch(/^Один раз · (Сегодня|Завтра)$/)
     expect((await mountCard(alarm({ days: [1, 2, 3, 4, 5, 6, 7] }))).find('.alarm__sub').text()).toBe('Каждый день')
   })
 
-  it('выключенный: вместо дней «Выключен», карточка помечена классом', async () => {
+  it('выключенный: к дням добавлено «Выключен», карточка помечена классом', async () => {
     const w = await mountCard(alarm({ enabled: false }))
-    expect(w.find('.alarm__sub').text()).toBe('Выключен')
+    expect(w.find('.alarm__sub').text()).toMatch(/ · Выключен$/)
     expect(w.classes()).toContain('alarm--off')
   })
 
@@ -82,14 +86,14 @@ describe('AlarmCard: ссылка в редактор', () => {
     expect(w.find('a.alarm__main').attributes('href')).toBe('/alarm/42')
   })
 
-  it('aria-label ссылки: время и название', async () => {
+  it('имя ссылки: время и название', async () => {
     const w = await mountCard(alarm())
-    expect(w.find('a.alarm__main').attributes('aria-label')).toBe('Изменить будильник 07:05 Подъём')
+    expect(w.findAll('a.alarm__main span:not(.period)').map((el) => el.text())).toEqual(['07:05', 'Подъём', 'Пн Вт Ср', ', изменить будильник'])
   })
 
-  it('aria-label ссылки при пустом названии использует «Будильник»', async () => {
+  it('имя ссылки при пустом названии использует «Будильник»', async () => {
     const w = await mountCard(alarm({ label: '' }))
-    expect(w.find('a.alarm__main').attributes('aria-label')).toBe('Изменить будильник 07:05 Будильник')
+    expect(w.findAll('a.alarm__main span:not(.period)').map((el) => el.text())).toEqual(['07:05', 'Будильник', 'Пн Вт Ср', ', изменить будильник'])
   })
 
   it('переключатель не вложен в ссылку (две кнопки рядом, а не одна в другой)', async () => {
@@ -139,7 +143,7 @@ describe('AlarmCard: переключатель', () => {
     const w = await mountCard(alarm({ enabled: true }))
     await w.setProps({ alarm: alarm({ enabled: false }) })
     expect(w.find('[role="switch"]').attributes('aria-checked')).toBe('false')
-    expect(w.find('.alarm__sub').text()).toBe('Выключен')
+    expect(w.find('.alarm__sub').text()).toMatch(/ · Выключен$/)
   })
 
   it('клик по переключателю не открывает редактор, а клик по левой части открывает', async () => {

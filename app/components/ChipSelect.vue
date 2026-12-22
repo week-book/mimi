@@ -21,6 +21,7 @@ function pick(value: Value) {
       v-for="o in options"
       :key="o.value"
       type="button"
+      data-feedback="chip"
       class="chip"
       :class="{ 'chip--on': model === o.value }"
       :aria-pressed="model === o.value"
@@ -45,7 +46,6 @@ function pick(value: Value) {
   cursor: pointer;
   transition: background 0.2s, color 0.2s, transform 0.1s;
 }
-.chip:active { transform: scale(0.96); }
 .chip--on { background: var(--c-accent); color: #fff; }
 .chip:focus-visible { outline: 3px solid var(--c-pink); outline-offset: 2px; }
 </style>

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { saveAppSettings } from '~/utils/appSettings'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { shallowRef } from 'vue'
 import WorldClocks from '~/components/WorldClocks.vue'
@@ -7,6 +8,9 @@ import WorldClocks from '~/components/WorldClocks.vue'
 // после обычного монтирования заглушку уже не увидеть, поэтому проверяем её в отдельном файле.
 const never = shallowRef<Date | null>(null)
 mockNuxtImport('useNow', () => () => never)
+
+// в тестовом окружении системная локаль en-US (12 часов), а здесь проверяется 24-часовой вид
+beforeAll(() => saveAppSettings({ timeFormat: '24' }))
 
 describe('WorldClocks: пока время неизвестно', () => {
   it('вместо времени «--:--», названия городов на месте', async () => {

@@ -9,7 +9,8 @@ const teardown: (() => void)[] = []
  * Запускается один раз при старте приложения (plugins/alarm-runtime.client.ts).
  *  - Android: забирает у нативного слоя «что звонит» и «какие одноразовые отзвонили», держит расписание в синхроне.
  *  - Браузер: раз в секунду смотрит, не наступило ли время будильника (только пока вкладка открыта).
- *  - Следит, чтобы при звонке открывался экран /ring, а после выключения приложение возвращалось на «Часы».
+ *  - Следит, чтобы при звонке открывался экран /ring, а после выключения приложение возвращалось на «Часы»
+ *    (если приложение открыл сам звонок, сначала прощальный кадр и сворачивание, см. pages/ring.vue).
  */
 export function startAlarmRuntime(router: Router) {
   if (started) return
@@ -23,7 +24,8 @@ export function startAlarmRuntime(router: Router) {
     ringer.ringing,
     (now, before) => {
       if (now && !onRing()) void router.replace('/ring')
-      else if (!now && before && onRing()) void router.replace('/')
+      // пока показывается прощальный кадр, экран звонка не трогаем: его уберёт сам экран, когда приложение сворачивается
+      else if (!now && before && onRing() && !ringer.farewell.value) void router.replace('/')
     },
     { flush: 'post' },
   )
